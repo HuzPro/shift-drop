@@ -23,6 +23,7 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
     match kind_of(input) {
         Kind::Image | Kind::Svg => image::convert(input, to, ctx),
         Kind::Audio | Kind::Video | Kind::Gif => media::convert(input, to, ctx),
+        Kind::Pdf if to == Format::Docx => office::convert(input, to, ctx),
         Kind::Pdf => pdf::convert(input, to, ctx),
         Kind::Word | Kind::Sheet | Kind::Slides => office::convert(input, to, ctx),
         Kind::Csv | Kind::Markdown | Kind::Html | Kind::Text | Kind::Subtitle => text::convert(input, to, ctx),
