@@ -62,7 +62,21 @@ pub fn numbered(path: &Path, n: u32) -> PathBuf {
 }
 
 fn wide(p: &Path) -> Vec<u16> {
-    OsStr::new(p).encode_wide().chain(Some(0)).collect()
+    let w: Vec<u16> = OsStr::new(p).encode_wide().collect();
+    // MoveFileExW only takes paths past MAX_PATH in the \\?\ form unless long paths are switched on
+    let full: Vec<u16> = match std::path::absolute(p) {
+        Ok(f) if w.len() >= 260 => f.as_os_str().encode_wide().collect(),
+        _ => return w.into_iter().chain(Some(0)).collect(),
+    };
+    let u = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+    let long = if full.starts_with(&u(r"\\?\")) {
+        full
+    } else if let Some(unc) = full.strip_prefix(&u(r"\\")[..]) {
+        [u(r"\\?\UNC\"), unc.to_vec()].concat()
+    } else {
+        [u(r"\\?\"), full].concat()
+    };
+    long.into_iter().chain(Some(0)).collect()
 }
 
 /// Moves `from` to `to` only if `to` doesn't exist. Ok(false) when the name is taken.
