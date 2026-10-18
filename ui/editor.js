@@ -367,6 +367,32 @@ const ui = {
     });
   },
 
+  // Reorderable rows of files (drag, Alt+arrows, or leave one out). `items` is reordered in place;
+  // render(item, row, index) fills in the thumbnail slot (.pic) and the detail line.
+  orderList(box, items, { min = 2, render, onChange, scroller } = {}) {
+    const paint = () => {
+      box.replaceChildren(...items.map((it, i) => {
+        const li = it.li || (it.li = ui.el('div', 'li', `<span class="grab">${ui.icons.grip}</span><span class="idx"></span><span class="pic"></span><div class="grow"><b></b><span></span></div><button class="icon" title="Leave this one out">&#xE711;</button>`));
+        li.tabIndex = 0;
+        li.item = it;
+        $('.idx', li).textContent = i + 1;
+        $('b', li).textContent = it.name;
+        const x = $('button', li);
+        x.disabled = items.length <= min;
+        x.onclick = () => { items.splice(items.indexOf(it), 1); paint(); onChange && onChange(); ui.check(); };
+        if (render) render(it, li, i);
+        return li;
+      }));
+    };
+    ui.sortable(box, () => {
+      items.splice(0, items.length, ...[...box.children].map((li) => li.item));
+      paint();
+      onChange && onChange();
+    }, { scroller: scroller || box });
+    paint();
+    return paint;
+  },
+
   // Rectangles drawn over an image. Coordinates are in source units (pixels or PDF points);
   // k() is CSS pixels per source unit and size() the source width and height.
   boxes(ov, { size, k, look, onChange, onSelect, onRemove, extra } = {}) {

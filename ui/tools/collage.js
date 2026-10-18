@@ -24,26 +24,16 @@ Editors.collage = {
     ctx.panel.append(list);
     ui.note('Drag to reorder, or focus a row and press Alt+Up or Alt+Down.');
 
-    function rows() {
-      list.replaceChildren(...items.map((it, i) => {
-        const li = it.li || (it.li = ui.el('div', 'li', `<span class="grab">${ui.icons.grip}</span><img class="thumb" alt=""><div class="grow"><b></b><span></span></div><button class="icon" title="Leave out">&#xE711;</button>`));
-        li.tabIndex = 0;
-        li.item = it;
-        $('b', li).textContent = it.name;
-        $('.grow span', li).textContent = i === 0 && st.layout === 'Featured' ? 'Featured' : `#${i + 1}`;
-        if (it.url) $('img', li).src = it.url;
-        const x = $('button', li);
-        x.disabled = items.length <= 2;
-        x.onclick = () => { items.splice(items.indexOf(it), 1); rows(); draw(); ui.check(); };
-        return li;
-      }));
-    }
-    ui.sortable(list, () => {
-      const order = [...list.children].map((li) => li.item);
-      items.splice(0, items.length, ...order);
-      rows();
-      draw();
-    }, { scroller: ctx.panel });
+    const rows = ui.orderList(list, items, {
+      scroller: ctx.panel,
+      onChange: () => draw(),
+      render(it, li, i) {
+        const pic = $('.pic', li);
+        if (!pic.firstChild) pic.append(ui.el('img', 'thumb'));
+        if (it.url) $('img', pic).src = it.url;
+        $('.grow span', li).textContent = i === 0 && st.layout === 'Featured' ? 'Featured' : '';
+      },
+    });
 
     function layout(W) {
       const s = st.spacing, n = items.length, sum = (a) => a.reduce((t, it) => t + it.a, 0), cells = [];
@@ -121,11 +111,10 @@ Editors.collage = {
         it.img = await ui.preview(it.path, 400);
         it.a = it.img.naturalWidth / Math.max(1, it.img.naturalHeight) || 1.5;
         it.url = it.img.src;
-        if (it.li) $('img', it.li).src = it.url;
+        rows();
         draw();
-      }).catch(() => { if (it.li) $('img', it.li).classList.add('none'); });
+      }).catch(() => { if (it.li) $('.pic img', it.li).classList.add('none'); });
     }
-    rows();
     new ResizeObserver(draw).observe(ctx.stage);
     paint();
 
