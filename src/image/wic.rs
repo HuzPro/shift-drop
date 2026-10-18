@@ -164,6 +164,34 @@ impl Frame {
         unsafe { self.frame.GetMetadataQueryReader() }.ok()
     }
 
+    pub fn carry(&self) -> Carry {
+        Carry { meta: self.meta(), profile: self.rgb_profile() }
+    }
+
+    /// The embedded RGB colour profile (e.g. Display P3 from a phone), so copies keep their colours.
+    fn rgb_profile(&self) -> Option<IWICColorContext> {
+        let f = factory().ok()?;
+        // decoders only fill the slots they're given, so offer a few rather than asking for a count
+        let mut slots: Vec<Option<IWICColorContext>> = (0..4).map(|_| unsafe { f.CreateColorContext() }.ok()).collect();
+        let mut n = 0;
+        unsafe { self.frame.GetColorContexts(&mut slots, &mut n) }.ok()?;
+        slots.truncate(n as usize);
+        slots.into_iter().flatten().find(|c| {
+            if unsafe { c.GetType() }.ok() != Some(WICColorContextProfile) {
+                return false;
+            }
+            let mut buf = vec![0u8; 1 << 16];
+            let mut len = 0;
+            if unsafe { c.GetProfileBytes(&mut buf, &mut len) }.is_err() {
+                buf = vec![0u8; len as usize];
+                if unsafe { c.GetProfileBytes(&mut buf, &mut len) }.is_err() {
+                    return false;
+                }
+            }
+            buf.get(16..20) == Some(b"RGB ")
+        })
+    }
+
     /// Upright BGRA pixels. `fit` scales the stored image down to that size first; `bad` turns
     /// a decoder failure into the message for the user.
     pub fn pixels(&self, fit: Option<(u32, u32)>, ctx: Option<&Ctx>, bad: &dyn Fn(&windows::core::Error) -> OpError) -> OpResult<Img> {
@@ -229,6 +257,12 @@ pub fn has_decoder(ext: &str) -> bool {
     }
 }
 
+/// What a re-encoded copy takes from its source: tags and the colour profile.
+pub struct Carry {
+    pub meta: Option<IWICMetadataQueryReader>,
+    pub profile: Option<IWICColorContext>,
+}
+
 /// Pixels handed to an encoder or scaler.
 pub struct Raw<'a> {
     pub fmt: GUID,
@@ -287,7 +321,7 @@ pub struct Encode<'a> {
     pub props: &'a [(&'a str, Prop)],
     pub palette: Option<&'a IWICPalette>,
     pub dither: WICBitmapDitherType,
-    pub meta: Option<&'a IWICMetadataQueryReader>,
+    pub meta: Option<&'a Carry>,
 }
 
 impl Encode<'_> {
@@ -345,7 +379,10 @@ pub fn encode(raw: &Raw, e: &Encode, ctx: Option<&Ctx>) -> OpResult<Vec<u8>> {
     if let Some(p) = e.palette {
         unsafe { frame.SetPalette(p)? };
     }
-    if let Some(q) = e.meta
+    if let Some(c) = e.meta.and_then(|c| c.profile.clone()) {
+        let _ = unsafe { frame.SetColorContexts(&[Some(c)]) };
+    }
+    if let Some(q) = e.meta.and_then(|c| c.meta.as_ref())
         && let Ok(w) = unsafe { frame.GetMetadataQueryWriter() }
     {
         for name in KEEP {

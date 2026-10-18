@@ -183,8 +183,8 @@ struct Src {
 }
 
 impl Src {
-    fn meta(&self) -> Option<IWICMetadataQueryReader> {
-        self.frame.as_ref().and_then(|f| f.meta())
+    fn carry(&self) -> Option<wic::Carry> {
+        self.frame.as_ref().map(|f| f.carry())
     }
 }
 
@@ -264,7 +264,7 @@ fn png_complete(b: &[u8]) -> bool {
     false
 }
 
-fn png_raw(img: &Img, meta: Option<&IWICMetadataQueryReader>) -> OpResult<Vec<u8>> {
+fn png_raw(img: &Img, meta: Option<&wic::Carry>) -> OpResult<Vec<u8>> {
     let props = [("FilterOption", wic::Prop::U8(WICPngFilterAdaptive.0 as u8))];
     if img.has_alpha() {
         let e = wic::Encode { props: &props, meta, ..wic::Encode::new(GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA) };
@@ -294,14 +294,14 @@ fn png_indexed(img: &Img, colours: Option<Vec<u32>>) -> OpResult<Vec<u8>> {
 }
 
 /// JPEG with transparency flattened onto white.
-fn jpeg(img: &Img, quality: u8, meta: Option<&IWICMetadataQueryReader>) -> OpResult<Vec<u8>> {
+fn jpeg(img: &Img, quality: u8, meta: Option<&wic::Carry>) -> OpResult<Vec<u8>> {
     let bgr = img.bgr_on([255; 3])?;
     let props = [("ImageQuality", wic::Prop::F32(quality.clamp(1, 100) as f32 / 100.0))];
     let e = wic::Encode { props: &props, meta, ..wic::Encode::new(GUID_ContainerFormatJpeg, GUID_WICPixelFormat24bppBGR) };
     wic::encode(&wic::Raw::bgr(img.w, img.h, &bgr), &e, None)
 }
 
-fn encode(img: &Img, out: Out, quality: u8, meta: Option<&IWICMetadataQueryReader>, ctx: Option<&Ctx>) -> OpResult<Vec<u8>> {
+fn encode(img: &Img, out: Out, quality: u8, meta: Option<&wic::Carry>, ctx: Option<&Ctx>) -> OpResult<Vec<u8>> {
     let alpha = img.has_alpha();
     let wic_with_alpha = |container, props: &[(&str, wic::Prop)]| {
         if alpha {
@@ -405,7 +405,7 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
     let src = load(input, None, Some(ctx))?;
     ctx.check()?;
     let q = out.quality(ctx.prefs);
-    let bytes = if out == Out::Pdf { write::pdf(&[pdf_page(&src, q)?]) } else { encode(&src.img, out, q, src.meta().as_ref(), Some(ctx))? };
+    let bytes = if out == Out::Pdf { write::pdf(&[pdf_page(&src, q)?]) } else { encode(&src.img, out, q, src.carry().as_ref(), Some(ctx))? };
     ctx.check()?;
     ctx.progress.set(0.95);
     Ok(vec![save(&bytes, out_path(input, None, out.ext()))?])
@@ -468,7 +468,7 @@ fn restyle(input: &Path, suffix: &str, out: Option<Out>, ctx: &Ctx, f: impl FnOn
     ctx.check()?;
     ctx.progress.set(0.85);
     let out = out.unwrap_or_else(|| Out::same_as(&ext));
-    let meta = frame.as_ref().and_then(|f| f.meta());
+    let meta = frame.as_ref().map(|f| f.carry());
     let bytes = encode(&img, out, out.quality(ctx.prefs), meta.as_ref(), Some(ctx))?;
     save(&bytes, out_path(input, Some(suffix), &out.ext_for(&ext)))
 }
@@ -551,7 +551,7 @@ fn compress(input: &Path, p: &tools::Compress, ctx: &Ctx) -> OpResult<PathBuf> {
     };
     ctx.check()?;
     ctx.progress.set(0.5);
-    let meta = frame.as_ref().and_then(|f| f.meta());
+    let meta = frame.as_ref().map(|f| f.carry());
     let meta = meta.as_ref();
     let best = match p.squeeze {
         Squeeze::Level { level } => attempt(&img, out, level_quality(level), strong, meta, ctx)?,
@@ -567,7 +567,7 @@ fn compress(input: &Path, p: &tools::Compress, ctx: &Ctx) -> OpResult<PathBuf> {
 
 /// One encode at `quality`. PNG instead tries lossless, then an exact palette when the image
 /// has 256 colours or fewer, or a dithered one when `strong`, and keeps the smallest.
-fn attempt(img: &Img, out: Out, quality: u8, strong: bool, meta: Option<&IWICMetadataQueryReader>, ctx: &Ctx) -> OpResult<Vec<u8>> {
+fn attempt(img: &Img, out: Out, quality: u8, strong: bool, meta: Option<&wic::Carry>, ctx: &Ctx) -> OpResult<Vec<u8>> {
     ctx.check()?;
     if out != Out::Png {
         return encode(img, out, quality, meta, Some(ctx));
@@ -585,7 +585,7 @@ fn attempt(img: &Img, out: Out, quality: u8, strong: bool, meta: Option<&IWICMet
 
 /// The best quality that fits in `target` bytes, shrinking the picture when even the lowest
 /// quality is too big. Returns the smallest try when nothing fits.
-fn to_size(mut img: Img, out: Out, target: u64, meta: Option<&IWICMetadataQueryReader>, ctx: &Ctx) -> OpResult<Vec<u8>> {
+fn to_size(mut img: Img, out: Out, target: u64, meta: Option<&wic::Carry>, ctx: &Ctx) -> OpResult<Vec<u8>> {
     let mut smallest: Option<Vec<u8>> = None;
     for _ in 0..8 {
         let got = if out.lossy() {

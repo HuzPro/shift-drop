@@ -230,6 +230,61 @@ fn a_cancelled_conversion_leaves_nothing_behind() {
     assert_eq!(files_in(&d), ["big.png"]);
 }
 
+/// Any RGB colour profile installed with Windows.
+fn system_rgb_profile() -> Option<Vec<u8>> {
+    let dir = Path::new(r"C:\Windows\System32\spool\drivers\color");
+    std::fs::read_dir(dir).ok()?.flatten().filter_map(|e| std::fs::read(e.path()).ok()).find(|b| b.len() > 128 && &b[16..20] == b"RGB " && &b[36..40] == b"acsp")
+}
+
+#[test]
+fn an_embedded_colour_profile_travels_with_the_converted_picture() {
+    let Some(icc) = system_rgb_profile() else {
+        eprintln!("skipped: no RGB profile on this PC");
+        return;
+    };
+    let d = scratch("icc");
+    let src = write_jpeg(&d.join("p3.jpg"), 40, 30, photo, &[]);
+    let plain = std::fs::read(&src).unwrap();
+    let mut with_icc = plain[..2].to_vec();
+    with_icc.extend([0xFF, 0xE2]);
+    with_icc.extend(((2 + 14 + icc.len()) as u16).to_be_bytes());
+    with_icc.extend(b"ICC_PROFILE\0\x01\x01");
+    with_icc.extend(&icc);
+    with_icc.extend(&plain[2..]);
+    std::fs::write(&src, with_icc).unwrap();
+    let tiff = std::fs::read(convert(&src, Format::Tiff).unwrap()).unwrap();
+    assert!(tiff.windows(64).any(|w| w == &icc[..64]), "the TIFF carries the profile");
+    let png = std::fs::read(convert(&src, Format::Png).unwrap()).unwrap();
+    assert!(png.windows(4).any(|w| w == b"iCCP"), "the PNG carries the profile");
+}
+
+#[test]
+fn a_png_saved_with_a_jpg_extension_still_converts() {
+    let d = scratch("misnamed");
+    let src = d.join("actually png.jpg");
+    std::fs::write(&src, png_bytes(20, 10, photo)).unwrap();
+    let out = convert(&src, Format::Png).unwrap();
+    assert_eq!(out, d.join("actually png.png"));
+    assert_eq!(decode(&out).unwrap().w, 20);
+}
+
+#[test]
+fn a_raw_file_this_pc_reads_converts_and_garbage_raw_is_refused_clearly() {
+    let d = scratch("raw");
+    // a DNG is a TIFF underneath, so a TIFF named .dng goes down the camera RAW path
+    let png = write_png(&d.join("shot.png"), 30, 20, photo);
+    let tiff = convert(&png, Format::Tiff).unwrap();
+    let dng = d.join("DSC_0001.dng");
+    std::fs::rename(&tiff, &dng).unwrap();
+    assert_eq!(convert(&dng, Format::Jpg).unwrap(), d.join("DSC_0001.jpg"));
+    std::fs::write(d.join("IMG_9.CR2"), vec![7u8; 4096]).unwrap();
+    match convert(&d.join("IMG_9.CR2"), Format::Jpg) {
+        Err(OpError::Unsupported(m)) => assert!(m.contains("Raw Image Extension"), "{m}"),
+        Err(OpError::BadInput(m)) => assert!(m.contains("camera RAW"), "{m}"),
+        other => panic!("{other:?}"),
+    }
+}
+
 #[test]
 fn three_hundred_small_images_including_duplicates_all_convert() {
     let d = scratch("many");
