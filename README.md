@@ -55,7 +55,7 @@ read-only, results go to `Downloads\ShiftDrop`.
 | Video (MP4, MOV, MKV, WebM, AVI, WMV…) | MP4, MOV, MKV, WebM, AVI, WMV, GIF, MP3 |
 | GIF | MP4, MOV, MKV, WebM, AVI, animated WebP |
 | Audio (MP3, M4A, WAV, FLAC, OGG, Opus, AIFF, WMA…) | any of the others |
-| PDF | JPG, PNG, WebP (every page), DOCX**, TXT, Markdown |
+| PDF | JPG, PNG, WebP (every page), TXT, Markdown |
 | Word, RTF, ODT | PDF, DOCX, ODT, RTF, TXT, HTML, Markdown** |
 | Excel, ODS / CSV, TSV | XLSX, ODS, CSV, TSV, PDF** |
 | PowerPoint, ODP | PDF, PPTX, PNG, JPG** |

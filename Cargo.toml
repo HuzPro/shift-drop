@@ -29,6 +29,9 @@ bzip2 = "0.6"
 lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "xz"] }
 resvg = "0.48"
 ort = { version = "=2.0.0-rc.14", default-features = false, features = ["std", "load-dynamic", "api-24", "directml"] }
+encoding_rs = "0.8"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+htmd = "0.5"
 
 [dependencies.windows]
 version = "0.62"
@@ -78,6 +81,8 @@ features = [
     "Media_Ocr",
     "Storage_Streams",
     "Win32_System_Time",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_Globalization",
 ]
 
 [dev-dependencies]

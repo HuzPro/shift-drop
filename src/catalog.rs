@@ -287,14 +287,8 @@ fn convert_targets(kind: Kind, caps: &Caps) -> Vec<Format> {
         Kind::Gif => vec![Mp4, Mov, Mkv, Webm, Avi, Webp],
         Kind::Audio => vec![Mp3, M4a, Wav, Flac, Ogg, Opus, Aiff, Wma],
         Kind::Video => vec![Mp4, Mov, Mkv, Webm, Avi, Wmv, Gif, Mp3],
-        Kind::Pdf => {
-            let mut v = vec![Jpg, Png, Webp];
-            if caps.word {
-                v.push(Docx);
-            }
-            v.extend([Txt, Md]);
-            v
-        }
+        // ponytail: no PDF -> DOCX yet; hidden Word stalls on PDF reflow. Add it back once that converts reliably.
+        Kind::Pdf => vec![Jpg, Png, Webp, Txt, Md],
         Kind::Word if caps.word => vec![Pdf, Docx, Odt, Rtf, Txt, Html, Md],
         Kind::Sheet if caps.excel => vec![Xlsx, Ods, Csv, Tsv, Pdf],
         Kind::Csv => {
@@ -516,6 +510,7 @@ mod tests {
         let none = Caps::default();
         assert!(wedges(WheelKind::Convert, &[PathBuf::from("report.docx")], &none).is_empty());
         assert!(!ids(&wedges(WheelKind::Convert, &[PathBuf::from("a.pdf")], &none)).contains(&WedgeId::To(Format::Docx)));
+        assert!(!ids(&wedges(WheelKind::Convert, &[PathBuf::from("a.pdf")], &caps())).contains(&WedgeId::To(Format::Docx)));
         assert_eq!(ids(&wedges(WheelKind::Convert, &[PathBuf::from("a.csv")], &none)), vec![WedgeId::To(Format::Tsv)]);
     }
 
