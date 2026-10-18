@@ -16,6 +16,15 @@ path = "src/main.rs"
 windows-core = "0.62"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+pdfium-render = "0.9"
+lopdf = { version = "0.45", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64", "bzip2", "lzma", "xz"] }
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+sevenz-rust2 = { version = "0.24", default-features = false, features = ["aes256", "bzip2", "deflate", "ppmd"] }
+bzip2 = "0.6"
+lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "xz"] }
 
 [dependencies.windows]
 version = "0.62"
@@ -50,7 +59,11 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Time",
 ]
+
+[dev-dependencies]
+sevenz-rust2 = { version = "0.24", default-features = false, features = ["aes256", "compress"] }
 
 [build-dependencies]
 embed-resource = "3"
