@@ -87,15 +87,17 @@ Editors.compress_image = {
       if (!many) {
         est.textContent = 'Estimating…';
         est.classList.add('busy');
+        ui.status('');
         try {
           const s = await serial(() => g === gen ? sd.call('estimate', p, f0.path) : null);
           if (g !== gen || s == null) return;
           const pct = Math.round((1 - s / f0.size) * 100);
           est.textContent = 'about ' + sd.fmtSize(s);
           after.textContent = [pct > 0 ? `${pct}% smaller` : pct < 0 ? `${-pct}% larger` : 'about the same', outDims(), format ? ext('x.' + format) : ext(f0.name)].filter(Boolean).join(' · ');
-        } catch {
+        } catch (e) {
           if (g !== gen) return;
-          est.textContent = 'No estimate';
+          est.textContent = /small as it gets/.test(e.message) ? 'Already small' : 'No estimate';
+          ui.status(e.message);
           after.textContent = [outDims(), format ? ext('x.' + format) : ext(f0.name)].filter(Boolean).join(' · ');
         }
         est.classList.remove('busy');
@@ -114,7 +116,7 @@ Editors.compress_image = {
           out.textContent = ui.saving(files[i].size, s);
           before += files[i].size;
           got += s;
-        } catch { if (g !== gen) return; out.textContent = 'No estimate'; }
+        } catch (e) { if (g !== gen) return; out.textContent = /small as it gets/.test(e.message) ? 'Already small' : 'No estimate'; }
       }
       est.textContent = before ? `about ${Math.round((1 - got / before) * 100)}% smaller` : '';
     }, 400);

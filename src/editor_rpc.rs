@@ -72,3 +72,32 @@ pub fn call(name: &str, args: &[Value]) -> Result<Value, String> {
         _ => Err(format!("Unknown helper {name}")),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_compress_window_gets_a_size_estimate_for_a_transparent_png() {
+        let d = std::env::temp_dir().join(format!("shiftdrop-rpc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let png = d.join("cut out ü.png");
+        let (w, h) = (640u32, 400u32);
+        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let a = if (x / 40 + y / 40) % 2 == 0 { 255 } else { 0 };
+                px.extend_from_slice(&[(x % 256) as u8, (y % 256) as u8, ((x * y) % 256) as u8, a]);
+            }
+        }
+        let mut buf = vec![];
+        ::image::ImageEncoder::write_image(::image::codecs::png::PngEncoder::new(&mut buf), &px, w, h, ::image::ExtendedColorType::Rgba8).unwrap();
+        std::fs::write(&png, &buf).unwrap();
+        let params = serde_json::json!({ "tool": "compress", "squeeze": { "mode": "level", "level": "Medium" }, "max_side": null, "format": null });
+        let r = call("estimate", &[params, json!(png)]);
+        assert!(r.is_ok(), "{r:?}");
+        assert!(r.unwrap().as_u64().unwrap() > 0);
+    }
+
+}
