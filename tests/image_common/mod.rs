@@ -93,6 +93,29 @@ pub fn png_bytes(w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
     out
 }
 
+/// A PNG with extra chunks (e.g. tEXt) placed before the image data.
+pub fn png_with_chunks(w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4], extra: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+    let plain = png_bytes(w, h, f);
+    let ihdr_end = 8 + 25;
+    let mut out = plain[..ihdr_end].to_vec();
+    for (kind, data) in extra {
+        out.extend((data.len() as u32).to_be_bytes());
+        let mut c = kind.to_vec();
+        c.extend(*data);
+        out.extend(&c);
+        out.extend(crc32(&c).to_be_bytes());
+    }
+    out.extend(&plain[ihdr_end..]);
+    out
+}
+
+pub fn with_prefs<T>(set: impl FnOnce(&mut Prefs), f: impl FnOnce(&Ctx) -> T) -> T {
+    let t = Tracker::default();
+    let mut p = Prefs::default();
+    set(&mut p);
+    f(&Ctx { progress: &t, prefs: &p })
+}
+
 pub fn write_png(path: &Path, w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4]) -> PathBuf {
     std::fs::write(path, png_bytes(w, h, f)).unwrap();
     path.to_path_buf()
@@ -156,10 +179,16 @@ pub fn tag(path: &Path, query: &str) -> Option<String> {
 pub enum Tag {
     U16(&'static str, u16),
     Str(&'static str, &'static str),
+    /// EXIF RATIONALs as (numerator, denominator).
+    Rationals(&'static str, Vec<(u32, u32)>),
 }
 
 /// A JPEG written by WIC with the given EXIF tags (metadata query paths).
 pub fn write_jpeg(path: &Path, w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4], tags: &[Tag]) -> PathBuf {
+    write_jpeg_q(path, w, h, f, tags, 0.92)
+}
+
+pub fn write_jpeg_q(path: &Path, w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4], tags: &[Tag], quality: f32) -> PathBuf {
     let fac = factory();
     let mut bgr = Vec::with_capacity((w * h * 3) as usize);
     for y in 0..h {
@@ -175,6 +204,14 @@ pub fn write_jpeg(path: &Path, w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4], 
         let (mut frame, mut bag) = (None, None);
         enc.CreateNewFrame(&mut frame, &mut bag).unwrap();
         let frame = frame.unwrap();
+        if let Some(bag) = &bag {
+            let mut name: Vec<u16> = "ImageQuality".encode_utf16().chain(Some(0)).collect();
+            let pb = windows::Win32::System::Com::StructuredStorage::PROPBAG2 { pstrName: windows::core::PWSTR(name.as_mut_ptr()), ..Default::default() };
+            let mut var = VARIANT::default();
+            (*var.Anonymous.Anonymous).vt = VT_R4;
+            (*var.Anonymous.Anonymous).Anonymous.fltVal = quality;
+            bag.Write(1, &pb, &var).unwrap();
+        }
         frame.Initialize(bag.as_ref()).unwrap();
         frame.SetSize(w, h).unwrap();
         let mut fmt = GUID_WICPixelFormat24bppBGR;
@@ -187,6 +224,15 @@ pub fn write_jpeg(path: &Path, w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4], 
                 Tag::U16(n, x) => {
                     inner.vt = VT_UI2;
                     inner.Anonymous.uiVal = *x;
+                    n
+                }
+                Tag::Rationals(n, r) => {
+                    inner.vt = VARENUM(VT_VECTOR.0 | VT_UI8.0);
+                    let m = CoTaskMemAlloc(r.len() * 8) as *mut u64;
+                    for (i, (num, den)) in r.iter().enumerate() {
+                        *m.add(i) = (*den as u64) << 32 | *num as u64;
+                    }
+                    inner.Anonymous.cauh = windows::Win32::System::Com::StructuredStorage::CAUH { cElems: r.len() as u32, pElems: m };
                     n
                 }
                 Tag::Str(n, s) => {
