@@ -61,6 +61,15 @@ pub fn numbered(path: &Path, n: u32) -> PathBuf {
     join(dir_of(path), &format!("{stem} ({n})"), &ext)
 }
 
+/// Folders have no extension: `report v1.2 Pages` -> `report v1.2 Pages (2)`.
+pub fn numbered_dir(path: &Path, n: u32) -> PathBuf {
+    if n <= 1 {
+        return path.to_path_buf();
+    }
+    let name = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    dir_of(path).join(format!("{name} ({n})"))
+}
+
 fn wide(p: &Path) -> Vec<u16> {
     let w: Vec<u16> = OsStr::new(p).encode_wide().collect();
     // MoveFileExW only takes paths past MAX_PATH in the \\?\ form unless long paths are switched on
@@ -182,13 +191,20 @@ pub struct PendingDir {
 }
 
 impl PendingDir {
+    /// Falls back to `fallback_dir()` only when the folder refuses writes: Documents, Desktop and
+    /// Downloads carry the read-only attribute as a customisation flag but are writable.
     pub fn claim(want: &Path) -> io::Result<PendingDir> {
-        let want = match fs::metadata(dir_of(want)) {
-            Ok(m) if !m.permissions().readonly() => want.to_path_buf(),
-            _ => fallback_dir().join(want.file_name().unwrap_or_default()),
-        };
+        match Self::claim_at(want) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(19) => {
+                Self::claim_at(&fallback_dir().join(want.file_name().unwrap_or_default()))
+            }
+            r => r,
+        }
+    }
+
+    fn claim_at(want: &Path) -> io::Result<PendingDir> {
         for n in 1..10_000 {
-            let p = numbered(&want, n);
+            let p = numbered_dir(want, n);
             match fs::create_dir_all(dir_of(&p)).and_then(|_| fs::create_dir(&p)) {
                 Ok(()) => return Ok(PendingDir { path: p, kept: false }),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
