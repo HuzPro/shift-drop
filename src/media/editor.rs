@@ -55,6 +55,7 @@ pub fn playable(input: &Path) -> OpResult<PathBuf> {
         return Ok(input.to_path_buf());
     }
     let v = info.video();
+    // ponytail: the previews folder is never trimmed; add an age/size sweep if %TEMP% cleanup isn't enough
     let dest = work_dir("previews")?.join(format!("{}.{}", key(input, ""), if v.is_some() { "mp4" } else { "m4a" }));
     if cached(&dest) {
         return Ok(dest);

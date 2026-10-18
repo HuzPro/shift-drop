@@ -20,6 +20,7 @@ use crate::tools::{
 
 const TOOL_Q: u32 = 21;
 /// Frames one Snapshot run may write.
+// ponytail: one seek-and-grab ffmpeg run per frame; a single fps-filter pass if this needs to grow
 const MAX_SNAPSHOTS: usize = 1000;
 
 fn bad(s: &str) -> OpError {
