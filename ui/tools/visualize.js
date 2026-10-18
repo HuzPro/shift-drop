@@ -8,7 +8,7 @@ Editors.visualize = {
     let peaks = null;
 
     const cv = ui.el('canvas', 'viz');
-    const tag = ui.el('span', 'vtag glass', '<span class="ico">&#xE714;</span> Video');
+    const tag = ui.el('span', 'vtag', '<span class="ico">&#xE714;</span> Video');
     const box = ui.el('div', 'canvas-wrap');
     box.append(cv, tag);
     ctx.stage.append(box);
