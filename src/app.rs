@@ -318,6 +318,11 @@ fn on_key(vk: u16, pressed: bool) {
         wheel::escape();
         return;
     }
+    // A click-mode wheel reads its own keys. Raw input can also arrive after the hotkey that opened
+    // it (posted messages are retrieved before input), so the shortcut's Ctrl/Alt must not swap wheels.
+    if wheel::mode() == Some(Mode::Click) {
+        return;
+    }
     let r = with(|a| {
         if a.settings.paused {
             return None;

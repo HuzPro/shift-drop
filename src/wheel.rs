@@ -1033,6 +1033,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                         with(|w| w.set_hot(Some(hot.map(|i| (i + n - 1) % n).unwrap_or(n - 1))));
                     }
                     k if (0x31..=0x39).contains(&k.0) && ((k.0 - 0x31) as usize) < n => choose((k.0 - 0x31) as usize),
+                    // keys still held from the shortcut that opened us, or auto-repeat, don't swap wheels
+                    _ if (lp.0 >> 30) & 1 == 1 || with(|w| w.opened.elapsed().as_millis() < 400).unwrap_or(true) => {}
                     k => {
                         if let Some(kind) = crate::trigger::modifier_of_vk(k.0)
                             .and_then(|m| with(|w| crate::trigger::wheel_for(m, &w.settings.keys)).flatten())
