@@ -167,7 +167,7 @@ pub fn parse_delimited(text: &str, delim: char) -> Vec<Vec<String>> {
 }
 
 /// CSV gets a BOM so Excel reads it as UTF-8; TSV is plain UTF-8. Both use CRLF.
-pub fn write_delimited(rows: &[Vec<String>], to: Format) -> String {
+pub(crate) fn write_delimited(rows: &[Vec<String>], to: Format) -> String {
     let (delim, mut s) = if to == Format::Tsv { ('\t', String::new()) } else { (',', String::from('\u{feff}')) };
     for row in rows {
         for (i, f) in row.iter().enumerate() {
@@ -190,10 +190,10 @@ pub fn write_delimited(rows: &[Vec<String>], to: Format) -> String {
 
 // ---------------------------------------------------------------- subtitles
 
-pub struct Cue {
-    pub start_ms: u64,
-    pub end_ms: u64,
-    pub text: String,
+struct Cue {
+    start_ms: u64,
+    end_ms: u64,
+    text: String,
 }
 
 fn parse_time(s: &str) -> Option<u64> {
@@ -219,7 +219,7 @@ fn parse_timing(line: &str) -> Option<(u64, u64)> {
 }
 
 /// SRT or WebVTT. Tolerates CRLF, a BOM, missing blank lines between cues and hours past 99.
-pub fn parse_subtitles(text: &str) -> OpResult<Vec<Cue>> {
+fn parse_subtitles(text: &str) -> OpResult<Vec<Cue>> {
     let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
     let timings: Vec<Option<(u64, u64)>> = lines.iter().map(|l| parse_timing(l)).collect();
     let mut cues = vec![];
@@ -301,7 +301,7 @@ fn cue_text(raw: &str, to: Format) -> String {
     }
 }
 
-pub fn write_subtitles(cues: &[Cue], to: Format) -> String {
+fn write_subtitles(cues: &[Cue], to: Format) -> String {
     let mut out = String::new();
     if to == Format::Vtt {
         out.push_str("WEBVTT\n\n");
@@ -376,7 +376,7 @@ fn page(title: &str, body: &str) -> String {
 }
 
 /// `file:///C:/My%20Docs/` style URL, percent-encoding everything outside the unreserved set.
-pub fn file_url(path: &Path) -> String {
+pub(crate) fn file_url(path: &Path) -> String {
     let mut url = String::from("file:///");
     for b in path.to_string_lossy().replace('\\', "/").bytes() {
         if b.is_ascii_alphanumeric() || b"-._~/:".contains(&b) {
@@ -411,12 +411,12 @@ fn md_options() -> Options {
 }
 
 /// What a picture's absolute path becomes in the page.
-pub type ImageLink<'a> = &'a mut dyn FnMut(&Path) -> String;
+type ImageLink<'a> = &'a mut dyn FnMut(&Path) -> String;
 
 /// A standalone page. With `images_from`, relative image paths are resolved against that folder
 /// and replaced by whatever `link` returns for them, so the page still finds its pictures when it
 /// is rendered from somewhere else.
-pub fn markdown_page(md: &str, fallback_title: &str, mut images_from: Option<(&Path, ImageLink)>) -> String {
+fn markdown_page(md: &str, fallback_title: &str, mut images_from: Option<(&Path, ImageLink)>) -> String {
     let mut title: Option<String> = None;
     let mut in_heading = false;
     let events = Parser::new_ext(md, md_options()).map(|ev| match ev {

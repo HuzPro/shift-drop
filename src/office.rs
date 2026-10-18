@@ -583,6 +583,10 @@ fn automate<T>(app: App, shared: Arc<Shared>, job: impl FnOnce(&Session) -> OpRe
             }
             pp.0 += 1;
             pp.1.filter(|p| after.contains(p))
+        } else if new.is_empty() {
+            // Word and Excel always start a new copy for automation; if none appeared we were
+            // handed one that is already running, maybe the user's, so don't touch it.
+            return Err(OpError::Failed(format!("{} didn't start a separate copy for ShiftDrop.", app.name())));
         } else {
             (new.len() == 1).then(|| new[0])
         };
@@ -1022,7 +1026,7 @@ pub fn sheet_from_rows(rows: Vec<Vec<String>>, sheet: &str, to: Format, out: &Pa
         file
     } else if let Some(exe) = soffice() {
         let csv = scratch.path().join(format!("{}.csv", safe_file_name(&title)));
-        fs::write(&csv, write_delimited(&rows, Format::Csv))?;
+        fs::write(&csv, write_delimited(&rows, Format::Csv).trim_start_matches('\u{feff}'))?;
         let formats: Vec<String> = (0..cols)
             .map(|c| {
                 let risky = rows.iter().filter_map(|r| r.get(c)).any(|v| {
