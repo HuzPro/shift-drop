@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Welcome to ShiftDrop</title>
+<link rel="stylesheet" href="glass.css">
+<style>
+  body { display: grid; grid-template-rows: 1fr auto; padding: 18px; gap: 14px; }
+  .hero { display: grid; grid-template-columns: 300px 1fr; gap: 26px; align-items: center; padding: 26px 30px; }
+  .stage { position: relative; width: 300px; height: 300px; }
+  .wheel { position: absolute; inset: 20px; animation: bloom 6s cubic-bezier(.2, .8, .2, 1) infinite; }
+  .wheel svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 24px rgba(0,0,0,.18)); }
+  .petal { fill: var(--glass-3); stroke: var(--rim); stroke-width: 1; }
+  :root.dark .petal { fill: rgba(255,255,255,.14); }
+  .petal.hot { fill: url(#acc); animation: hot 6s infinite; }
+  .ring { fill: var(--glass-2); stroke: var(--rim); }
+  .lbl { font: 600 13px "Segoe UI Variable Display", sans-serif; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+  .file { position: absolute; width: 58px; height: 70px; border-radius: 10px; background: var(--glass-3);
+    box-shadow: inset 0 1px 0 var(--rim), 0 8px 18px rgba(0,0,0,.18); display: grid; place-items: center;
+    font: 700 11px "Segoe UI Variable Small", sans-serif; color: var(--accent2); animation: drag 6s cubic-bezier(.4, 0, .2, 1) infinite; }
+  .key { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); }
+  .key kbd { display: inline-block; font: 600 12px "Segoe UI Variable Text", sans-serif; padding: 7px 14px; border-radius: 9px;
+    background: var(--glass-3); box-shadow: inset 0 -2px 0 var(--hair), 0 2px 8px rgba(0,0,0,.12); animation: tap 6s infinite; }
+  @keyframes bloom { 0%, 22% { opacity: 0; transform: scale(.6); } 30%, 80% { opacity: 1; transform: scale(1); } 90%, 100% { opacity: 0; transform: scale(.9); } }
+  @keyframes drag { 0% { left: -10px; top: 210px; } 22% { left: 121px; top: 115px; } 50% { left: 121px; top: 115px; } 64%, 80% { left: 121px; top: 34px; opacity: 1; } 88%, 100% { left: 121px; top: 34px; opacity: 0; transform: scale(.7); } }
+  @keyframes hot { 0%, 55% { opacity: 0; } 62%, 84% { opacity: 1; } 92%, 100% { opacity: 0; } }
+  @keyframes tap { 0%, 23% { transform: none; } 25% { transform: translateY(2px) scale(.96); background: linear-gradient(180deg, var(--accent1), var(--accent2)); color: #fff; } 30%, 100% { transform: none; } }
+  .copy h1 { font-size: 30px; margin-bottom: 10px; }
+  .steps { margin-top: 18px; display: grid; gap: 12px; }
+  .step { display: flex; gap: 12px; align-items: flex-start; }
+  .step i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 12px sans-serif; font-style: normal;
+    color: #fff; background: linear-gradient(180deg, var(--accent1), var(--accent2)); }
+  .step b { display: block; }
+  .opts { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; }
+  .opts label { display: flex; align-items: center; gap: 12px; }
+  footer { display: flex; align-items: center; gap: 12px; padding: 4px 4px; }
+</style>
+</head>
+<body>
+<div class="glass hero rise">
+  <div class="stage">
+    <div class="wheel">
+      <svg viewBox="-130 -130 260 260">
+        <defs><linearGradient id="acc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent1)"/><stop offset="1" stop-color="var(--accent2)"/></linearGradient></defs>
+        <circle class="ring" r="128"/>
+        <g id="petals"></g>
+      </svg>
+    </div>
+    <div class="file">PDF</div>
+    <div class="key"><kbd>Shift</kbd></div>
+  </div>
+  <div class="copy">
+    <h1>Drag. Tap. Drop.</h1>
+    <p class="dim">ShiftDrop turns any file drag into a quick menu. It lives in the tray, works in Explorer and on the desktop, and never sends your files anywhere.</p>
+    <div class="steps">
+      <div class="step"><i>1</i><div><b>Start dragging files</b><span class="dim">From Explorer, the desktop, or any app that drags files.</span></div></div>
+      <div class="step"><i>2</i><div><b>Tap Shift, Ctrl or Alt</b><span class="dim">Shift converts, Ctrl opens tools, Alt has actions like Share.</span></div></div>
+      <div class="step"><i>3</i><div><b>Drop on a petal</b><span class="dim">The result appears beside the original. The original is never changed.</span></div></div>
+    </div>
+  </div>
+</div>
+<div class="glass opts rise" style="animation-delay:.08s">
+  <label><span class="switch"><input type="checkbox" id="startup" checked><span></span></span>Start ShiftDrop with Windows</label>
+  <label><span class="switch"><input type="checkbox" id="ctx" checked><span></span></span>Add “ShiftDrop…” to the right-click menu</label>
+</div>
+<footer>
+  <span class="dim">You can change keys and everything else in Settings, from the tray icon.</span>
+  <span class="spacer"></span>
+  <button id="settings">Settings</button>
+  <button class="primary" id="done">Got it</button>
+</footer>
+<script src="bridge.js"></script>
+<script>
+  const labels = ['JPG', 'PNG', 'WEBP', 'TXT', 'DOCX', 'MD'];
+  const g = document.getElementById('petals');
+  const n = labels.length, ro = 118, ri = 50, gap = 5;
+  labels.forEach((l, i) => {
+    const span = 2 * Math.PI / n, mid = i * span, h = span / 2 - Math.asin(gap / 2 / ri) * 1.2, ho = span / 2 - Math.asin(gap / 2 / ro);
+    const P = (r, a) => [r * Math.sin(a), -r * Math.cos(a)];
+    const [x0, y0] = P(ro, mid - ho), [x1, y1] = P(ro, mid + ho), [x2, y2] = P(ri, mid + h), [x3, y3] = P(ri, mid - h);
+    const d = `M${x0} ${y0}A${ro} ${ro} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 0 0 ${x3} ${y3}Z`;
+    g.insertAdjacentHTML('beforeend', `<path class="petal" d="${d}" stroke-linejoin="round"/>` + (i === 0 ? `<path class="petal hot" d="${d}"/>` : ''));
+    const [lx, ly] = P((ro + ri) / 2, mid);
+    g.insertAdjacentHTML('beforeend', `<text class="lbl" x="${lx}" y="${ly}">${l}</text>`);
+  });
+  sd.on('init', (m) => {
+    document.getElementById('startup').checked = m.startup;
+    document.getElementById('ctx').checked = m.settings.context_menu;
+  });
+  document.getElementById('settings').onclick = () => sd.post('open_settings');
+  document.getElementById('done').onclick = () => {
+    sd.post('welcome_done', { startup: document.getElementById('startup').checked, context_menu: document.getElementById('ctx').checked });
+  };
+</script>
+</body>
+</html>

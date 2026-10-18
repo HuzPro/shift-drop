@@ -4,6 +4,7 @@ pub mod card;
 pub mod catalog;
 pub mod com;
 pub mod deps;
+pub mod editor_rpc;
 pub mod float;
 pub mod gfx;
 pub mod image;

@@ -343,3 +343,53 @@ pub enum Params {
     RedactPdf(RedactPdf),
     Extract,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn roundtrip(p: Params) -> serde_json::Value {
+        let v = serde_json::to_value(&p).expect("serialises");
+        let back: Params = serde_json::from_value(v.clone()).expect("parses back");
+        assert_eq!(back, p);
+        v
+    }
+
+    #[test]
+    fn every_editor_payload_round_trips_through_json() {
+        let c = Color { r: 255, g: 0, b: 0, a: 255 };
+        let r = Rect { x: 1.0, y: 2.0, w: 30.0, h: 40.0 };
+        roundtrip(Params::Compress(Compress { squeeze: Squeeze::TargetKb { kb: 500 }, max_side: Some(1920), format: Some(Format::Webp) }));
+        roundtrip(Params::CropImage(CropImage { rect: Some(r), rotate: 90, flip_h: true, flip_v: false }));
+        roundtrip(Params::EditImage(EditImage { exposure: 12.5, ..Default::default() }));
+        roundtrip(Params::Annotate(Annotate {
+            marks: vec![
+                Mark::Arrow { from: (0.0, 0.0), to: (5.0, 5.0), color: c, width: 4.0 },
+                Mark::Text { at: (3.0, 4.0), text: "Résumé ✓ 写真".into(), size: 24.0, color: c, background: None },
+                Mark::Callout { at: (1.0, 1.0), number: 3, color: c, size: 28.0 },
+            ],
+        }));
+        roundtrip(Params::RedactImage(RedactImage { areas: vec![r], cover: Cover::Pixelate, color: c }));
+        roundtrip(Params::CutOut);
+        roundtrip(Params::Metadata(Metadata { strip_all: false, strip_location: true, set: [("Title".to_string(), String::new())].into() }));
+        roundtrip(Params::Collage(Collage { order: vec!["a b.jpg".into()], layout: CollageLayout::Featured, ..Default::default() }));
+        roundtrip(Params::Trim(Trim { start: 1.5, end: None, trim_silence: true }));
+        roundtrip(Params::Split(Split::At { points: vec![10.0, 20.5] }));
+        roundtrip(Params::Split(Split::EachPage));
+        roundtrip(Params::RedactVideo(RedactVideo { areas: vec![TimedArea { rect: r, start: 0.0, end: Some(3.0) }], cover: Cover::Blur, color: c }));
+        roundtrip(Params::Bleep(Bleep { ranges: vec![(1.0, 2.0)], silence: false }));
+        roundtrip(Params::Organize(Organize { pages: vec![PageRef { page: 2, rotate: 90 }, PageRef { page: 0, rotate: 0 }] }));
+        roundtrip(Params::RedactPdf(RedactPdf { areas: vec![(0, r)], terms: vec!["secret".into()], color: c }));
+    }
+
+    #[test]
+    fn editors_send_tags_in_snake_case() {
+        let v = serde_json::to_value(Params::CropVideo(CropVideo::default())).unwrap();
+        assert_eq!(v["tool"], "crop_video");
+        let v = serde_json::to_value(Params::Compress(Compress::default())).unwrap();
+        assert_eq!(v["squeeze"]["mode"], "level");
+        assert_eq!(v["squeeze"]["level"], "Medium");
+        let v = serde_json::to_value(Params::Split(Split::Equal { parts: 3 })).unwrap();
+        assert_eq!((v["tool"].as_str(), v["mode"].as_str(), v["parts"].as_u64()), (Some("split"), Some("equal"), Some(3)));
+    }
+}

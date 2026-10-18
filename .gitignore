@@ -1,4 +1,5 @@
 target/
+target-app/
 vendor/
 dist/
 *.log

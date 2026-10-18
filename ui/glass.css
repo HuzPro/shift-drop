@@ -1,0 +1,158 @@
+:root {
+  --accent1: #ff9a5c;
+  --accent2: #ff621f;
+  --on-accent: #fff;
+  --text: #1f1c1a;
+  --dim: rgba(31, 28, 26, .58);
+  --faint: rgba(31, 28, 26, .38);
+  --glass: rgba(255, 255, 255, .52);
+  --glass-2: rgba(255, 255, 255, .72);
+  --glass-3: rgba(255, 255, 255, .9);
+  --well: rgba(0, 0, 0, .05);
+  --rim: rgba(255, 255, 255, .95);
+  --hair: rgba(40, 30, 20, .09);
+  --shadow: 0 1px 1px rgba(60, 40, 20, .04), 0 6px 18px rgba(60, 40, 20, .08);
+  --focus: 0 0 0 3px color-mix(in srgb, var(--accent2) 35%, transparent);
+  --danger: #d93b3b;
+  --r: 14px;
+  color-scheme: light;
+}
+:root.dark {
+  --on-accent: #fff;
+  --text: #f6f3f1;
+  --dim: rgba(246, 243, 241, .62);
+  --faint: rgba(246, 243, 241, .38);
+  --glass: rgba(255, 255, 255, .065);
+  --glass-2: rgba(255, 255, 255, .11);
+  --glass-3: rgba(255, 255, 255, .17);
+  --well: rgba(0, 0, 0, .22);
+  --rim: rgba(255, 255, 255, .16);
+  --hair: rgba(255, 255, 255, .07);
+  --shadow: 0 1px 1px rgba(0, 0, 0, .25), 0 10px 28px rgba(0, 0, 0, .32);
+  --danger: #ff6b6b;
+  color-scheme: dark;
+}
+:root { background: linear-gradient(160deg, rgba(252, 249, 246, .78), rgba(244, 240, 236, .86)); }
+:root.dark { background: linear-gradient(160deg, rgba(34, 32, 36, .80), rgba(22, 21, 25, .90)); }
+:root.solid { background: #f3f1ef; }
+:root.dark.solid { background: #1f1f23; }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 13.5px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+h1, h2, h3 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+h1 { font-size: 26px; }
+h2 { font-size: 15px; }
+h3 { font-size: 13px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+p { margin: 0; }
+.dim { color: var(--dim); }
+.faint { color: var(--faint); }
+a { color: var(--accent2); text-decoration: none; }
+
+.glass {
+  background: var(--glass);
+  border-radius: var(--r);
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--hair), var(--shadow);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+
+.scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+
+button, .btn {
+  font: 600 13px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--glass-2);
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--hair);
+  cursor: pointer;
+  transition: transform .12s cubic-bezier(.2, .8, .2, 1), background .15s, box-shadow .15s, opacity .15s;
+}
+button:hover { background: var(--glass-3); }
+button:active { transform: scale(.97); }
+button:focus-visible { outline: none; box-shadow: inset 0 1px 0 var(--rim), var(--focus); }
+button.primary {
+  color: var(--on-accent);
+  background: linear-gradient(180deg, var(--accent1), var(--accent2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 14px color-mix(in srgb, var(--accent2) 35%, transparent);
+}
+button.primary:hover { filter: brightness(1.06); }
+button.ghost { background: transparent; box-shadow: none; }
+button.ghost:hover { background: var(--glass-2); }
+button.icon { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; font-family: "Segoe Fluent Icons"; font-weight: 400; font-size: 14px; }
+button.icon.on { color: var(--on-accent); background: linear-gradient(180deg, var(--accent1), var(--accent2)); }
+button:disabled { opacity: .45; pointer-events: none; }
+.ico { font-family: "Segoe Fluent Icons"; font-weight: 400; }
+
+/* switch */
+.switch { position: relative; width: 42px; height: 24px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span {
+  position: absolute; inset: 0; border-radius: 999px; background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--hair); transition: background .2s;
+}
+.switch span::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25), inset 0 -1px 0 rgba(0, 0, 0, .06);
+  transition: transform .22s cubic-bezier(.3, 1.4, .5, 1);
+}
+.switch input:checked + span { background: linear-gradient(180deg, var(--accent1), var(--accent2)); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:focus-visible + span { box-shadow: var(--focus); }
+
+/* segmented */
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px var(--hair); }
+.seg button { background: transparent; box-shadow: none; padding: 7px 13px; font-weight: 600; color: var(--dim); }
+.seg button.on { background: var(--glass-3); color: var(--text); box-shadow: inset 0 1px 0 var(--rim), 0 1px 4px rgba(0, 0, 0, .12); }
+:root.dark .seg button.on { background: rgba(255, 255, 255, .16); }
+
+/* range */
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent1), var(--accent2)) 0 / var(--fill, 50%) 100% no-repeat, var(--well);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .28), inset 0 -1px 0 rgba(0, 0, 0, .06);
+  transition: transform .15s;
+}
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus); }
+
+input[type=text], input[type=number], select, textarea {
+  font: 500 13px "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--text);
+  background: var(--well); border: 0; border-radius: 10px; padding: 8px 11px;
+  box-shadow: inset 0 0 0 1px var(--hair); outline: none; transition: box-shadow .15s;
+}
+input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus { box-shadow: inset 0 0 0 1px var(--hair), var(--focus); }
+select option { background: Canvas; color: CanvasText; }
+
+.row { display: flex; align-items: center; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.spacer { flex: 1; }
+
+/* fade + rise on load */
+@keyframes rise { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .38s cubic-bezier(.2, .8, .2, 1) both; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 12px); opacity: 0;
+  padding: 10px 16px; border-radius: 999px; font-weight: 600; pointer-events: none;
+  transition: opacity .2s, transform .25s cubic-bezier(.2, .8, .2, 1);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--well); border-top-color: var(--accent2); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Details</title>
+<link rel="stylesheet" href="glass.css">
+<style>
+  body { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; padding: 18px; }
+  .list { padding: 6px 0; }
+  .f { padding: 12px 18px; }
+  .f + .f { box-shadow: inset 0 1px 0 var(--hair); }
+  .f b { display: block; word-break: break-all; }
+  .f span { color: var(--dim); user-select: text; }
+  footer { display: flex; gap: 10px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<h2 id="title" class="rise"></h2>
+<div class="glass list scroll rise" id="list"></div>
+<footer><button id="copy">Copy</button><button class="primary" id="ok">Close</button></footer>
+<script src="bridge.js"></script>
+<script>
+  let text = '';
+  sd.on('init', (m) => {
+    document.getElementById('title').textContent = m.title;
+    text = m.text;
+    const list = document.getElementById('list');
+    const blocks = m.text.trim().split(/\n(?=\S)/);
+    for (const b of blocks) {
+      const [name, ...rest] = b.split('\n');
+      const d = document.createElement('div');
+      d.className = 'f';
+      d.innerHTML = '<b></b><span></span>';
+      d.querySelector('b').textContent = name;
+      d.querySelector('span').textContent = rest.join(' ').trim();
+      list.append(d);
+    }
+  });
+  document.getElementById('copy').onclick = () => { navigator.clipboard.writeText(text); sd.toast('Copied'); };
+  document.getElementById('ok').onclick = () => sd.post('close');
+</script>
+</body>
+</html>
