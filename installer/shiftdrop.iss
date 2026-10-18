@@ -13,6 +13,7 @@ AppComments=Drag files, tap Shift, drop them on a wedge.
 DefaultDirName={autopf}\ShiftDrop
 DefaultGroupName=ShiftDrop
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
