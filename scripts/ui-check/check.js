@@ -35,6 +35,7 @@ const map = (t) => (v, p) => { (v && typeof v === 'object' && !Array.isArray(v))
 const tagged = (tag, variants) => (v, p) => {
   const t = v && v[tag];
   (t in variants) || fail(`${p}: ${tag} ${JSON.stringify(t)} not one of ${Object.keys(variants).join(', ')}`);
+  if (typeof variants[t] === 'function') return variants[t](v, p);
   const { [tag]: _, ...rest } = v;
   return obj(variants[t])(rest, `${p}<${t}>`);
 };
@@ -65,7 +66,7 @@ const PARAMS = tagged('tool', {
   crop_video: { rect: Rect },
   speed: { factor: num(0.25, 4), keep_pitch: bool },
   snapshot: { times: arr(num(0)), every: num(0) },
-  split: (v, p) => tagged('mode', { at: { points: arr(num(0), 1) }, equal: { parts: int(2, 1000) }, each_page: {} })(v, p),
+  split: (v, p) => { const { tool: _, ...rest } = v; return tagged('mode', { at: { points: arr(num(0)) }, equal: { parts: int(2, 1000) }, each_page: {} })(rest, p); },
   join: { order: arr(str, 2) },
   redact_video: { areas: arr(obj({ rect: Rect, start: num(0), end: opt(num(0)) })), cover: Cover, color: Color },
   normalize: { target: num(-70, 0), true_peak: num(-20, 0), range: num(1, 50) },
@@ -186,7 +187,7 @@ function api(env) {
     $: (q) => doc.querySelector(q),
     $$: (q) => [...doc.querySelectorAll(q)],
     button(text) {
-      const b = [...doc.querySelectorAll('button')].find((x) => x.textContent.trim() === text || x.title.startsWith(text));
+      const b = [...doc.querySelectorAll("button")].find((x) => x.textContent.replace(/[-]/g, '').trim() === text || x.title.startsWith(text));
       if (!b) throw new Error(`no button "${text}"`);
       b.click();
       return b;

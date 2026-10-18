@@ -236,6 +236,31 @@ const ui = {
     return parts.reduce((a, p) => a * 60 + parseFloat(p), 0);
   },
   secs: (t) => t < 60 ? `${(Math.round(t * 10) / 10).toFixed(1)} s` : ui.tc(t, 1),
+  // A timecode box; commit(seconds) runs on Enter or blur when the text is a valid time.
+  tcField(label, commit) {
+    const f = ui.field(label, '<input type="text" class="tcbox" spellcheck="false">');
+    const i = $('input', f);
+    let shown = '';
+    i.addEventListener('input', () => i.classList.toggle('bad', !isFinite(ui.parseTime(i.value))));
+    i.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); i.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); i.value = shown; i.blur(); }
+    });
+    i.addEventListener('blur', () => {
+      const v = ui.parseTime(i.value);
+      i.classList.remove('bad');
+      if (isFinite(v) && i.value !== shown) commit(v);
+      i.value = shown;
+    });
+    return { el: f, input: i, set(t) { shown = ui.tc(t); if (document.activeElement !== i) i.value = shown; } };
+  },
+  // Two fields side by side in the panel.
+  pair(a, b) {
+    const p = ui.el('div', 'pair');
+    p.append(a, b);
+    $('#panel').append(p);
+    return p;
+  },
 
   css: (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
   onTheme(fn) { themeFns.push(fn); },
