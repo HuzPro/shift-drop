@@ -1,0 +1,1177 @@
+[
+ {
+  "name": "compress_image (Image)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_image (Image x4)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_image target size",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "target_kb",
+    "kb": 1638
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_media (Video)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_media (Audio)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_media (Gif)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_media (Video x2)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_pdf (Pdf)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_pdf (Pdf x3)",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "crop_image (Image)",
+  "params": {
+   "tool": "crop_image",
+   "rect": null,
+   "rotate": 0,
+   "flip_h": false,
+   "flip_v": false
+  }
+ },
+ {
+  "name": "edit_image (Image)",
+  "params": {
+   "tool": "edit_image",
+   "exposure": 0,
+   "contrast": 0,
+   "highlights": 0,
+   "shadows": 0,
+   "saturation": 0,
+   "vibrance": 0,
+   "temperature": 0,
+   "tint": 0,
+   "sharpness": 0,
+   "clarity": 0,
+   "dehaze": 0,
+   "noise_reduction": 0,
+   "vignette": 0,
+   "grain": 0
+  }
+ },
+ {
+  "name": "edit_image moved",
+  "params": {
+   "tool": "edit_image",
+   "exposure": 40,
+   "contrast": 0,
+   "highlights": 0,
+   "shadows": 0,
+   "saturation": 0,
+   "vibrance": 0,
+   "temperature": 0,
+   "tint": 0,
+   "sharpness": 0,
+   "clarity": 0,
+   "dehaze": 0,
+   "noise_reduction": 0,
+   "vignette": 0,
+   "grain": 0
+  }
+ },
+ {
+  "name": "annotate_image (Image)",
+  "params": {
+   "tool": "annotate",
+   "marks": []
+  }
+ },
+ {
+  "name": "annotate_image drawn",
+  "params": {
+   "tool": "annotate",
+   "marks": [
+    {
+     "kind": "arrow",
+     "from": [
+      669,
+      669
+     ],
+     "to": [
+      2007.1,
+      1471.9
+     ],
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 255
+     },
+     "width": 24.2
+    },
+    {
+     "kind": "rect",
+     "rect": {
+      "x": 334.5,
+      "y": 334.5,
+      "w": 468.3,
+      "h": 602.1
+     },
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 255
+     },
+     "width": 24.2,
+     "fill": null,
+     "radius": 32.3
+    },
+    {
+     "kind": "pen",
+     "points": [
+      [
+       66.9,
+       66.9
+      ],
+      [
+       71.1,
+       75.3
+      ],
+      [
+       79.4,
+       92
+      ],
+      [
+       92,
+       117.1
+      ],
+      [
+       108.7,
+       150.5
+      ],
+      [
+       129.6,
+       177.7
+      ],
+      [
+       154.7,
+       198.6
+      ],
+      [
+       184,
+       213.3
+      ],
+      [
+       217.4,
+       221.6
+      ],
+      [
+       250.9,
+       246.7
+      ],
+      [
+       284.3,
+       288.5
+      ],
+      [
+       317.8,
+       347.1
+      ],
+      [
+       351.2,
+       422.3
+      ],
+      [
+       376.3,
+       478.8
+      ],
+      [
+       393.1,
+       516.4
+      ],
+      [
+       401.4,
+       535.2
+      ]
+     ],
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 255
+     },
+     "width": 24.2
+    },
+    {
+     "kind": "callout",
+     "at": [
+      2676.1,
+      2007.1
+     ],
+     "number": 1,
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 255
+     },
+     "size": 121
+    },
+    {
+     "kind": "callout",
+     "at": [
+      2809.9,
+      2140.9
+     ],
+     "number": 2,
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 255
+     },
+     "size": 121
+    },
+    {
+     "kind": "magnify",
+     "at": [
+      2696.6,
+      648.6
+     ],
+     "source": [
+      2007.1,
+      1338.1
+     ],
+     "radius": 362.9,
+     "zoom": 2
+    },
+    {
+     "kind": "highlight",
+     "rect": {
+      "x": 133.8,
+      "y": 2007.1,
+      "w": 1204.2,
+      "h": 200.7
+     },
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 110
+     }
+    },
+    {
+     "kind": "ellipse",
+     "rect": {
+      "x": 3345.1,
+      "y": 669,
+      "w": 669,
+      "h": 669
+     },
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 255
+     },
+     "width": 24.2,
+     "fill": null
+    },
+    {
+     "kind": "line",
+     "from": [
+      66.9,
+      2676.1
+     ],
+     "to": [
+      2007.1,
+      2809.9
+     ],
+     "color": {
+      "r": 255,
+      "g": 59,
+      "b": 48,
+      "a": 255
+     },
+     "width": 24.2
+    }
+   ]
+  }
+ },
+ {
+  "name": "redact_image (Image)",
+  "params": {
+   "tool": "redact_image",
+   "areas": [],
+   "cover": {
+    "kind": "solid"
+   },
+   "color": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "redact_image faces",
+  "params": {
+   "tool": "redact_image",
+   "areas": [
+    {
+     "x": 84,
+     "y": 104,
+     "w": 232,
+     "h": 252
+    },
+    {
+     "x": 885.6,
+     "y": 285.6,
+     "w": 208.8,
+     "h": 228.8
+    }
+   ],
+   "cover": {
+    "kind": "solid"
+   },
+   "color": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "metadata (Image)",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {}
+  }
+ },
+ {
+  "name": "metadata strip location",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": true,
+   "set": {}
+  }
+ },
+ {
+  "name": "metadata (Video)",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {}
+  }
+ },
+ {
+  "name": "metadata (Audio)",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {}
+  }
+ },
+ {
+  "name": "metadata (Pdf)",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {}
+  }
+ },
+ {
+  "name": "metadata (Image x2)",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {}
+  }
+ },
+ {
+  "name": "collage (Image x5)",
+  "params": {
+   "tool": "collage",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\a.jpg",
+    "D:\\Media\\Ünïcode folder\\b.jpg",
+    "D:\\Media\\Ünïcode folder\\c.jpg",
+    "D:\\Media\\Ünïcode folder\\d.jpg",
+    "D:\\Media\\Ünïcode folder\\e.jpg"
+   ],
+   "layout": "Grid",
+   "width": 0,
+   "spacing": 16,
+   "radius": 12,
+   "background": {
+    "r": 255,
+    "g": 255,
+    "b": 255,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "trim_media (Video)",
+  "params": {
+   "tool": "trim",
+   "start": 0,
+   "end": null,
+   "trim_silence": false
+  }
+ },
+ {
+  "name": "trim_media in/out keys",
+  "params": {
+   "tool": "trim",
+   "start": 2,
+   "end": 3,
+   "trim_silence": false
+  }
+ },
+ {
+  "name": "trim_media (Audio)",
+  "params": {
+   "tool": "trim",
+   "start": 0,
+   "end": null,
+   "trim_silence": false
+  }
+ },
+ {
+  "name": "crop_video (Video)",
+  "params": {
+   "tool": "crop_video",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080
+   }
+  }
+ },
+ {
+  "name": "crop_video square",
+  "params": {
+   "tool": "crop_video",
+   "rect": {
+    "x": 420,
+    "y": 0,
+    "w": 1080,
+    "h": 1080
+   }
+  }
+ },
+ {
+  "name": "speed (Video)",
+  "params": {
+   "tool": "speed",
+   "factor": 2,
+   "keep_pitch": true
+  }
+ },
+ {
+  "name": "snapshot (Video)",
+  "params": {
+   "tool": "snapshot",
+   "times": [],
+   "every": 0
+  }
+ },
+ {
+  "name": "snapshot add frame",
+  "params": {
+   "tool": "snapshot",
+   "times": [
+    1
+   ],
+   "every": 0
+  }
+ },
+ {
+  "name": "split_video (Video)",
+  "params": {
+   "tool": "split",
+   "mode": "at",
+   "points": []
+  }
+ },
+ {
+  "name": "split_video equal",
+  "params": {
+   "tool": "split",
+   "mode": "equal",
+   "parts": 2
+  }
+ },
+ {
+  "name": "join (Video x3)",
+  "params": {
+   "tool": "join",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\a.mp4",
+    "D:\\Media\\Ünïcode folder\\b.mp4",
+    "D:\\Media\\Ünïcode folder\\c.mov"
+   ]
+  }
+ },
+ {
+  "name": "join (Audio x2)",
+  "params": {
+   "tool": "join",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\a.mp3",
+    "D:\\Media\\Ünïcode folder\\b.wav"
+   ]
+  }
+ },
+ {
+  "name": "redact_video (Video)",
+  "params": {
+   "tool": "redact_video",
+   "areas": [],
+   "cover": {
+    "kind": "blur"
+   },
+   "color": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "normalize (Audio)",
+  "params": {
+   "tool": "normalize",
+   "target": -14,
+   "true_peak": -1,
+   "range": 11
+  }
+ },
+ {
+  "name": "normalize (Audio x3)",
+  "params": {
+   "tool": "normalize",
+   "target": -14,
+   "true_peak": -1,
+   "range": 11
+  }
+ },
+ {
+  "name": "channels (Audio)",
+  "params": {
+   "tool": "channels",
+   "mono": false,
+   "left_db": 0,
+   "right_db": 0,
+   "swap": false
+  }
+ },
+ {
+  "name": "channels mono",
+  "params": {
+   "tool": "channels",
+   "mono": true,
+   "left_db": 0,
+   "right_db": 0,
+   "swap": false
+  }
+ },
+ {
+  "name": "visualize (Audio)",
+  "params": {
+   "tool": "visualize",
+   "still": false,
+   "aspect": "Landscape",
+   "color": {
+    "r": 255,
+    "g": 138,
+    "b": 61,
+    "a": 255
+   },
+   "background": {
+    "r": 20,
+    "g": 20,
+    "b": 22,
+    "a": 255
+   },
+   "image": null
+  }
+ },
+ {
+  "name": "bleep (Audio)",
+  "params": {
+   "tool": "bleep",
+   "ranges": [],
+   "silence": false
+  }
+ },
+ {
+  "name": "merge (Pdf x3)",
+  "params": {
+   "tool": "merge",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\a.pdf",
+    "D:\\Media\\Ünïcode folder\\b.pdf",
+    "D:\\Media\\Ünïcode folder\\c.pdf"
+   ]
+  }
+ },
+ {
+  "name": "organize (Pdf)",
+  "params": {
+   "tool": "organize",
+   "pages": [
+    {
+     "page": 0,
+     "rotate": 0
+    },
+    {
+     "page": 1,
+     "rotate": 0
+    },
+    {
+     "page": 2,
+     "rotate": 0
+    },
+    {
+     "page": 3,
+     "rotate": 0
+    },
+    {
+     "page": 4,
+     "rotate": 0
+    },
+    {
+     "page": 5,
+     "rotate": 0
+    },
+    {
+     "page": 6,
+     "rotate": 0
+    }
+   ]
+  }
+ },
+ {
+  "name": "organize rotate",
+  "params": {
+   "tool": "organize",
+   "pages": [
+    {
+     "page": 0,
+     "rotate": 90
+    },
+    {
+     "page": 1,
+     "rotate": 90
+    },
+    {
+     "page": 2,
+     "rotate": 90
+    },
+    {
+     "page": 3,
+     "rotate": 90
+    },
+    {
+     "page": 4,
+     "rotate": 90
+    },
+    {
+     "page": 5,
+     "rotate": 90
+    },
+    {
+     "page": 6,
+     "rotate": 90
+    }
+   ]
+  }
+ },
+ {
+  "name": "redact_pdf (Pdf)",
+  "params": {
+   "tool": "redact_pdf",
+   "areas": [],
+   "terms": [],
+   "color": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "redact_pdf search",
+  "params": {
+   "tool": "redact_pdf",
+   "areas": [
+    [
+     0,
+     {
+      "x": 71,
+      "y": 99,
+      "w": 42,
+      "h": 14
+     }
+    ],
+    [
+     2,
+     {
+      "x": 299,
+      "y": 499,
+      "w": 46,
+      "h": 14
+     }
+    ],
+    [
+     2,
+     {
+      "x": 99,
+      "y": 519,
+      "w": 46,
+      "h": 14
+     }
+    ]
+   ],
+   "terms": [],
+   "color": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "metadata edits a title in unicode and clears the artist",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {
+    "ImageDescription": "Résumé ✓ 写真 — 2",
+    "Artist": ""
+   }
+  }
+ },
+ {
+  "name": "metadata rejects a badly written date",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {
+    "DateTimeOriginal": "1st May 2024"
+   }
+  }
+ },
+ {
+  "name": "compress_image refuses a tiny custom side",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_image custom side and webp",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": 1000,
+   "format": "Webp"
+  }
+ },
+ {
+  "name": "redact_video draws a box from the playhead",
+  "params": {
+   "tool": "redact_video",
+   "areas": [
+    {
+     "rect": {
+      "x": 247,
+      "y": 247,
+      "w": 396,
+      "h": 297
+     },
+     "start": 1,
+     "end": null
+    }
+   ],
+   "cover": {
+    "kind": "blur"
+   },
+   "color": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "bleep marks two words and merges overlaps",
+  "params": {
+   "tool": "bleep",
+   "ranges": [
+    [
+     26.825,
+     45.603
+    ],
+    [
+     134.125,
+     139.49
+    ]
+   ],
+   "silence": true
+  }
+ },
+ {
+  "name": "split_video adds points by clicking the timeline",
+  "params": {
+   "tool": "split",
+   "mode": "at",
+   "points": [
+    20.85,
+    62.55
+   ]
+  }
+ },
+ {
+  "name": "trim_media takes typed timecodes",
+  "params": {
+   "tool": "trim",
+   "start": 5.5,
+   "end": 70,
+   "trim_silence": false
+  }
+ },
+ {
+  "name": "join reorders with Alt+Down",
+  "params": {
+   "tool": "join",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\b.mp4",
+    "D:\\Media\\Ünïcode folder\\a.mp4",
+    "D:\\Media\\Ünïcode folder\\c.mov"
+   ]
+  }
+ },
+ {
+  "name": "collage leaves one image out and goes featured",
+  "params": {
+   "tool": "collage",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\b.jpg",
+    "D:\\Media\\Ünïcode folder\\c.jpg"
+   ],
+   "layout": "Featured",
+   "width": 0,
+   "spacing": 16,
+   "radius": 12,
+   "background": {
+    "r": 255,
+    "g": 255,
+    "b": 255,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "speed preset stays exact",
+  "params": {
+   "tool": "speed",
+   "factor": 3,
+   "keep_pitch": true
+  }
+ },
+ {
+  "name": "channels boosts the right side",
+  "params": {
+   "tool": "channels",
+   "mono": false,
+   "left_db": 0,
+   "right_db": -6.5,
+   "swap": false
+  }
+ },
+ {
+  "name": "normalize picks broadcast",
+  "params": {
+   "tool": "normalize",
+   "target": -23,
+   "true_peak": -1,
+   "range": 11
+  }
+ },
+ {
+  "name": "organize duplicates and deletes",
+  "params": {
+   "tool": "organize",
+   "pages": [
+    {
+     "page": 1,
+     "rotate": 0
+    },
+    {
+     "page": 2,
+     "rotate": 0
+    },
+    {
+     "page": 2,
+     "rotate": 0
+    },
+    {
+     "page": 3,
+     "rotate": 0
+    },
+    {
+     "page": 4,
+     "rotate": 0
+    },
+    {
+     "page": 5,
+     "rotate": 0
+    },
+    {
+     "page": 6,
+     "rotate": 0
+    }
+   ]
+  }
+ },
+ {
+  "name": "compress_image with no back-end",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_media with no back-end",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_pdf with no back-end",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "metadata with no back-end",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {}
+  }
+ },
+ {
+  "name": "visualize with no back-end",
+  "params": {
+   "tool": "visualize",
+   "still": false,
+   "aspect": "Landscape",
+   "color": {
+    "r": 255,
+    "g": 138,
+    "b": 61,
+    "a": 255
+   },
+   "background": {
+    "r": 20,
+    "g": 20,
+    "b": 22,
+    "a": 255
+   },
+   "image": null
+  }
+ },
+ {
+  "name": "channels with no back-end",
+  "params": {
+   "tool": "channels",
+   "mono": false,
+   "left_db": 0,
+   "right_db": 0,
+   "swap": false
+  }
+ },
+ {
+  "name": "normalize with no back-end",
+  "params": {
+   "tool": "normalize",
+   "target": -14,
+   "true_peak": -1,
+   "range": 11
+  }
+ },
+ {
+  "name": "merge with no back-end",
+  "params": {
+   "tool": "merge",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\a.pdf",
+    "D:\\Media\\Ünïcode folder\\b.pdf"
+   ]
+  }
+ },
+ {
+  "name": "trim_media without frames",
+  "params": {
+   "tool": "trim",
+   "start": 0,
+   "end": null,
+   "trim_silence": false
+  }
+ },
+ {
+  "name": "collage with no previews",
+  "params": {
+   "tool": "collage",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\a.jpg",
+    "D:\\Media\\Ünïcode folder\\b.jpg"
+   ],
+   "layout": "Grid",
+   "width": 0,
+   "spacing": 16,
+   "radius": 12,
+   "background": {
+    "r": 255,
+    "g": 255,
+    "b": 255,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "join with no probe",
+  "params": {
+   "tool": "join",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\a.mp4",
+    "D:\\Media\\Ünïcode folder\\b.mp4"
+   ]
+  }
+ }
+]
