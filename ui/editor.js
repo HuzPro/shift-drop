@@ -464,7 +464,8 @@ const ui = {
     el.append(cv, layer, head);
     const ticks = ui.el('div', 'ticks');
     const d = Math.max(duration, 0.001), MIN = Math.min(0.05, d / 2);
-    const tl = { el, ticks, ranges: [], markers: [], sel: -1, msel: -1, duration: d };
+    const tl = { el, ticks, ranges: [], markers: [], sel: -1, msel: -1, duration: d, frozen: false };
+    const editM = () => markers === 'edit' && !tl.frozen;
     let bg = null, painting = false;
     const pct = (t) => (ui.clamp(t / d, 0, 1) * 100).toFixed(4) + '%';
     const tick = (t) => d < 10 ? t.toFixed(1) + ' s' : ui.tc(t, 0);
@@ -516,7 +517,7 @@ const ui = {
         parts.push(`<div class="shade" style="left:${pct(tl.ranges[0].end)};right:0"></div>`);
       }
       tl.ranges.forEach((r, i) => parts.push(`<div class="sel${i === tl.sel || ranges === 'one' ? ' on' : ''}" data-r="${i}" style="left:${pct(r.start)};width:${pct(r.end - r.start)}"><i class="grip" data-g="start"></i><i class="grip" data-g="end"></i></div>`));
-      tl.markers.forEach((m, i) => parts.push(`<div class="mk${i === tl.msel ? ' on' : ''}${markers === 'edit' ? ' edit' : ''}" data-m="${i}" style="left:${pct(m)}"></div>`));
+      tl.markers.forEach((m, i) => parts.push(`<div class="mk${i === tl.msel && editM() ? ' on' : ''}${editM() ? ' edit' : ''}" data-m="${i}" style="left:${pct(m)}"></div>`));
       layer.innerHTML = parts.join('');
       if (bg && bg.peaks) tl.paint();
     };
@@ -531,7 +532,7 @@ const ui = {
     };
     tl.removeSelected = () => {
       if (ranges === 'many' && tl.sel >= 0) { tl.ranges.splice(tl.sel, 1); tl.sel = -1; }
-      else if (markers === 'edit' && tl.msel >= 0) { tl.markers.splice(tl.msel, 1); tl.msel = -1; }
+      else if (editM() && tl.msel >= 0) { tl.markers.splice(tl.msel, 1); tl.msel = -1; }
       else return false;
       tl.render();
       onChange && onChange();
@@ -545,7 +546,7 @@ const ui = {
       const g = e.target.closest('.grip'), s = e.target.closest('.sel'), m = e.target.closest('.mk');
       drag = { x0: e.clientX, t0: t, moved: false, edited: false, kind: 'empty' };
       if (g && s) Object.assign(drag, { kind: 'grip', i: +s.dataset.r, side: g.dataset.g });
-      else if (m && markers === 'edit') Object.assign(drag, { kind: 'marker', i: +m.dataset.m });
+      else if (m && editM()) Object.assign(drag, { kind: 'marker', i: +m.dataset.m });
       else if (m) Object.assign(drag, { kind: 'seek', t0: tl.markers[+m.dataset.m] });
       else if (s && ranges === 'many') Object.assign(drag, { kind: 'move', i: +s.dataset.r, r0: { ...tl.ranges[+s.dataset.r] } });
       if (drag.kind === 'grip' || drag.kind === 'move') { tl.sel = drag.i; tl.msel = -1; tl.render(); onSelect && onSelect(); }
@@ -597,7 +598,7 @@ const ui = {
       }
       if (dr.kind === 'marker') { onSeek && onSeek(tl.markers[dr.i]); return; }
       if (dr.kind === 'empty' && (tl.sel >= 0 || tl.msel >= 0) && ranges === 'many') { tl.sel = -1; tl.render(); onSelect && onSelect(); }
-      if (dr.kind === 'empty' && markers === 'edit') tl.addMarker(dr.t0);
+      if (dr.kind === 'empty' && editM()) tl.addMarker(dr.t0);
       onSeek && onSeek(dr.t0);
     };
     el.addEventListener('pointerup', up);
@@ -679,7 +680,7 @@ const ui = {
     const layout = () => {
       if (!isVideo) return;
       const r = view.getBoundingClientRect();
-      k = ui.fit(info.width, info.height, r.width, r.height, 2);
+      k = ui.fit(info.width, info.height, r.width - 24, r.height - 24, 2);
       wrap.style.width = Math.round(info.width * k) + 'px';
       wrap.style.height = Math.round(info.height * k) + 'px';
       m.onLayout.forEach((f) => f());
