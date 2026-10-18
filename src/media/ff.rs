@@ -121,12 +121,24 @@ pub fn failure(stderr: &str) -> OpError {
     OpError::Failed(format!("ffmpeg stopped with an error: {}", tail(stderr)))
 }
 
+/// ffmpeg's follow-on lines after the real error.
+const NOISE: [&str; 8] = [
+    "Conversion failed",
+    "Terminating thread",
+    "Task finished",
+    "Nothing was written",
+    "Error sending frames",
+    "Could not open encoder before EOF",
+    "Error while opening encoder",
+    "Error while filtering",
+];
+
 /// The last couple of useful stderr lines, without the `[codec @ 0x...]` prefixes.
 pub fn tail(stderr: &str) -> String {
     let lines: Vec<&str> = stderr
         .lines()
         .map(|l| l.rsplit_once("] ").map_or(l, |(_, r)| r).trim())
-        .filter(|l| !l.is_empty() && !l.starts_with("Conversion failed"))
+        .filter(|l| !l.is_empty() && !NOISE.iter().any(|n| l.starts_with(n)))
         .collect();
     let mut t = lines[lines.len().saturating_sub(2)..].join("; ");
     if t.len() > 300 {
@@ -298,4 +310,29 @@ pub fn first_ok<T>(plans: impl IntoIterator<Item = T>, mut f: impl FnMut(T) -> O
         }
     }
     Err(last.unwrap_or_else(|| OpError::Unsupported("This PC has no working video encoder for this format.".into())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_error_tail_skips_ffmpeg_boilerplate_and_keeps_the_cause() {
+        let log = "[wmav2 @ 000002a644912280] too many channels: got 6, need 2 or fewer\n\
+                   [aost#0:0/wmav2 @ 0000] [enc:wmav2 @ 0000] Error while opening encoder - maybe incorrect parameters\n\
+                   [af#0:0 @ 0000] Error sending frames to consumers: Invalid argument\n\
+                   [af#0:0 @ 0000] Terminating thread with return code -22 (Invalid argument)\n\
+                   [out#0/asf @ 0000] Nothing was written into output file\n\
+                   Conversion failed!\n";
+        assert_eq!(tail(log), "too many channels: got 6, need 2 or fewer");
+        assert_eq!(tail(""), "no details");
+        assert_eq!(tail(&"é".repeat(500)).len(), 300);
+    }
+
+    #[test]
+    fn damaged_input_messages_become_bad_input() {
+        assert!(matches!(failure("x.mp4: Invalid data found when processing input"), OpError::BadInput(_)));
+        assert!(matches!(failure("[mov,mp4 @ 0] moov atom not found"), OpError::BadInput(_)));
+        assert!(matches!(failure("Unknown encoder 'libx264'"), OpError::Failed(_)));
+    }
 }

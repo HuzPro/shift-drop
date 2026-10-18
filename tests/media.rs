@@ -35,8 +35,9 @@ impl Drop for Slot {
     }
 }
 
+/// A fresh folder per test; the next run clears it.
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("shiftdrop-media-tests").join(format!("{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join("shiftdrop-media-tests").join(name);
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -1062,9 +1063,15 @@ fn visualizing_audio_makes_a_1080p_video_and_a_still_waveform() {
     ff(&args!["-f", "lavfi", "-i", "testsrc2=s=500x500", "-frames:v", "1", s(&jpg)]);
     let covered = d.join("with art.mp3");
     ff(&args!["-i", s(&src), "-i", s(&jpg), "-map", "0", "-map", "1", "-c", "copy", "-disposition:v", "attached_pic", s(&covered)]);
-    let sq = Visualize { still: true, aspect: Aspect::Square, ..Default::default() };
-    let art = one(tool(ToolId::Visualize, &[covered], Params::Visualize(sq)));
-    assert_eq!((info(&art).width, info(&art).height), (1080, 1080));
+    let sq = Visualize { aspect: Aspect::Square, ..Default::default() };
+    let art = one(tool1(ToolId::Visualize, &covered, Params::Visualize(sq)));
+    assert_eq!((info(&art).width, info(&art).height), (1080, 1080), "the cover art fills the frame");
+    assert!((info(&art).duration - 1.5).abs() < 0.2, "{}", info(&art).duration);
+    let backdrop = Visualize { still: true, image: Some(d.join("art.jpg")), ..Default::default() };
+    let png = one(tool1(ToolId::Visualize, &src, Params::Visualize(backdrop)));
+    assert_eq!((info(&png).width, info(&png).height), (1920, 1080));
+    let missing = Visualize { image: Some(d.join("nope.jpg")), ..Default::default() };
+    bad_input(tool1(ToolId::Visualize, &src, Params::Visualize(missing)));
 }
 
 /// Sign changes per second, a rough pitch.
