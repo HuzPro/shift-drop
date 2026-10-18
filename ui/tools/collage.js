@@ -1,4 +1,5 @@
 Editors.collage = {
+  applyLabel: 'Save collage',
   async mount(ctx) {
     const BG = ['#ffffff', '#f2f2f7', '#1c1c1e', '#000000', '#ffe9d9', '#dcecff', '#e2f5e2', '#efe2ff'];
     const AUTO_W = 2400;

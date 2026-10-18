@@ -815,7 +815,7 @@ const ui = {
 
   // Squeeze mode picker shared by the compress windows. get() returns the Squeeze JSON or null.
   squeeze({ modes, level = 'Medium', size = 0, units = ['KB', 'MB'], levels, onChange }) {
-    const labels = { quality: 'Quality', percent: 'Size %', target_kb: 'Target size', level: 'Level' };
+    const labels = { quality: 'Quality', percent: 'Size %', target_kb: 'Target', level: 'Level' };
     let mode = 'level';
     const fields = {};
     const show = () => {

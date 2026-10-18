@@ -1,4 +1,5 @@
 Editors.merge = {
+  applyLabel: 'Merge',
   async mount(ctx) {
     const items = ctx.files.map((f) => ({ ...f, pages: null, thumb: null }));
     const q = ui.queue(3);

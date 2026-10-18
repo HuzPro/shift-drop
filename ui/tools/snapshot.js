@@ -1,4 +1,5 @@
 Editors.snapshot = {
+  applyLabel: 'Save frames',
   async mount(ctx) {
     const m = await ui.media(ctx, { markers: 'show' });
     if (!m.isVideo) throw new Error('This file has no picture to take frames from');

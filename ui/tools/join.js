@@ -1,4 +1,5 @@
 Editors.join = {
+  applyLabel: 'Join',
   async mount(ctx) {
     const audio = ctx.kind === 'Audio';
     const items = ctx.files.map((f) => ({ ...f, info: null, frame: null }));

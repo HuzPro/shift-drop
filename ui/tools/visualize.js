@@ -1,4 +1,5 @@
 Editors.visualize = {
+  applyLabel: 'Save video',
   async mount(ctx) {
     const file = ctx.files[0];
     const WAVE = ['#ffffff', '#ff8a3d', '#ffcc00', '#34c759', '#5ac8fa', '#0a84ff', '#af52de', '#ff375f'];
@@ -13,7 +14,7 @@ Editors.visualize = {
     box.append(cv, tag);
     ctx.stage.append(box);
 
-    ui.seg('Make', [['video', 'Waveform video'], ['still', 'Still image']], 'video', (v) => { st.still = v === 'still'; loop(); });
+    ui.seg('Make', [['video', 'Waveform video'], ['still', 'Still image']], 'video', (v) => { st.still = v === 'still'; $('#apply').textContent = st.still ? 'Save image' : 'Save video'; loop(); });
     ui.seg('Shape', [['Landscape', 'Landscape'], ['Portrait', 'Portrait'], ['Square', 'Square']], st.aspect, (v) => { st.aspect = v; place(); });
     const wave = ui.swatches('Wave colour', WAVE, WAVE[1], () => paint());
     const back = ui.swatches('Background', BACK, BACK[0], () => paint());

@@ -1,4 +1,5 @@
 Editors.split_video = {
+  applyLabel: 'Save clips',
   async mount(ctx) {
     const m = await ui.media(ctx, { markers: 'edit', onChange: () => sync(), onSelect: () => sync() });
     const d = m.dur, tl = m.tl, MAX = Math.max(2, Math.min(50, Math.floor(d / 0.5)));
