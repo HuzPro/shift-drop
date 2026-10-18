@@ -27,6 +27,8 @@ flate2 = "1"
 sevenz-rust2 = { version = "0.24", default-features = false, features = ["aes256", "bzip2", "deflate", "ppmd"] }
 bzip2 = "0.6"
 lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "xz"] }
+resvg = "0.48"
+ort = { version = "=2.0.0-rc.14", default-features = false, features = ["std", "load-dynamic", "api-24", "directml"] }
 
 [dependencies.windows]
 version = "0.62"
@@ -68,6 +70,13 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_Storage_EnhancedStorage",
+    "Foundation_Collections",
+    "Graphics_Imaging",
+    "Media_FaceAnalysis",
+    "Media_Ocr",
+    "Storage_Streams",
     "Win32_System_Time",
 ]
 
