@@ -209,7 +209,7 @@ const S = (key, kind, files, extra = {}) => ({ key, kind, files, name: extra.nam
 const scenarios = [
   S('compress_image', 'Image', ['photo.jpg'], { valid: true }),
   S('compress_image', 'Image', ['a.jpg', 'b.png', 'c.heic', 'd.jpg'], { valid: true }),
-  S('compress_image', 'Image', ['photo.jpg'], { name: 'compress_image target size', valid: true, act: async (a) => { a.button('Target size'); await a.tick(20); }, expect: (p) => p.squeeze.mode === 'target_kb' && p.squeeze.kb > 0 }),
+  S('compress_image', 'Image', ['photo.jpg'], { name: 'compress_image target size', valid: true, act: async (a) => { a.button('Target'); await a.tick(20); }, expect: (p) => p.squeeze.mode === 'target_kb' && p.squeeze.kb > 0 }),
   S('compress_media', 'Video', ['clip.mp4'], { valid: true }),
   S('compress_media', 'Audio', ['song.mp3'], { valid: true }),
   S('compress_media', 'Gif', ['anim.gif'], { valid: true }),
