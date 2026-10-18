@@ -284,6 +284,7 @@ fn a_three_page_pdf_becomes_a_folder_of_three_pngs() {
     let folder = d.join("report [final] v1.2 Pages");
     assert_eq!(out, vec![folder.clone()]);
     assert_eq!(names(&folder), ["report [final] v1.2 01.png", "report [final] v1.2 02.png", "report [final] v1.2 03.png"]);
+    assert_eq!(convert(&input, Format::Png, 20).unwrap(), vec![d.join("report [final] v1.2 Pages (2)")]);
 }
 
 #[test]

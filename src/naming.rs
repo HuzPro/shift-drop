@@ -61,6 +61,15 @@ pub fn numbered(path: &Path, n: u32) -> PathBuf {
     join(dir_of(path), &format!("{stem} ({n})"), &ext)
 }
 
+/// Folders have no extension: `report v1.2 Pages` -> `report v1.2 Pages (2)`.
+pub fn numbered_dir(path: &Path, n: u32) -> PathBuf {
+    if n <= 1 {
+        return path.to_path_buf();
+    }
+    let name = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    dir_of(path).join(format!("{name} ({n})"))
+}
+
 fn wide(p: &Path) -> Vec<u16> {
     OsStr::new(p).encode_wide().chain(Some(0)).collect()
 }
@@ -174,7 +183,7 @@ impl PendingDir {
             _ => fallback_dir().join(want.file_name().unwrap_or_default()),
         };
         for n in 1..10_000 {
-            let p = numbered(&want, n);
+            let p = numbered_dir(&want, n);
             match fs::create_dir_all(dir_of(&p)).and_then(|_| fs::create_dir(&p)) {
                 Ok(()) => return Ok(PendingDir { path: p, kept: false }),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
