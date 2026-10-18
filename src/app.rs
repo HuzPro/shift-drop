@@ -314,6 +314,10 @@ fn tray_menu(host: HWND) {
 }
 
 fn on_key(vk: u16, pressed: bool) {
+    if vk == VK_ESCAPE.0 && pressed && wheel::mode() == Some(Mode::Drag) {
+        wheel::escape();
+        return;
+    }
     let r = with(|a| {
         if a.settings.paused {
             return None;

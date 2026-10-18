@@ -26,6 +26,7 @@ const M: f32 = 30.0;
 const R: f32 = 22.0;
 const WM_FRAME: u32 = WM_APP + 11;
 const TIMER_POLL: usize = 1;
+const TIMER_SHOW: usize = 2;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Button {
@@ -54,6 +55,7 @@ struct Card {
     palette: Palette,
     note: Option<String>,
     last: Instant,
+    pending: Option<(Arc<Job>, POINT, Palette)>,
 }
 
 thread_local! {
@@ -109,14 +111,23 @@ pub fn init() -> Result<()> {
                 palette: crate::theme::palette(&Default::default()),
                 note: None,
                 last: now,
+                pending: None,
             })
         });
         Ok(())
     }
 }
 
-/// Shows the card for `job`, centred on `anchor` (screen pixels).
+/// Shows the card for `job`, centred on `anchor` (screen pixels), once the wheel has faded out so
+/// the frosted backdrop doesn't capture it.
 pub fn show(job: Arc<Job>, anchor: POINT, palette: Palette) {
+    with(|c| {
+        c.pending = Some((job, anchor, palette));
+        unsafe { SetTimer(Some(c.hwnd), TIMER_SHOW, 200, None) };
+    });
+}
+
+fn show_now(job: Arc<Job>, anchor: POINT, palette: Palette) {
     let hwnd = with(|c| {
         c.job = Some(job);
         c.snap = Snapshot::default();
@@ -397,8 +408,11 @@ fn draw(g: &Gfx, c: &Card, now: Instant) -> Result<()> {
             let arc = g.linear(v2(rx, ry - rr), v2(rx, ry + rr), &[(0.0, p.accent.0), (1.0, p.accent.1)])?;
             dc.DrawGeometry(&path, &arc, 3.5, &g.round_stroke()?);
             let pct = g.font("Segoe UI Variable Small", 9.5, DWRITE_FONT_WEIGHT_SEMI_BOLD)?;
-            let l = g.layout(&format!("{}", (c.shown_fraction * 100.0).round() as u32), &pct, 34.0, 34.0, 0.0)?;
-            dc.DrawTextLayout(v2(rx - 17.0, ry - 17.0), &l, &g.solid(p.label_dim)?, D2D1_DRAW_TEXT_OPTIONS_NONE);
+            let pc = (c.shown_fraction * 100.0).round() as u32;
+            if pc > 0 {
+                let l = g.layout(&format!("{pc}%"), &pct, 34.0, 34.0, 0.0)?;
+                dc.DrawTextLayout(v2(rx - 17.0, ry - 17.0), &l, &g.solid(p.label_dim)?, D2D1_DRAW_TEXT_OPTIONS_NONE);
+            }
         }
 
         // text
@@ -475,6 +489,7 @@ fn press(b: Button) {
         Button::Details => {
             let text: String = failed.iter().map(|(f, e)| format!("{f}\n    {e}\n")).collect();
             crate::app::show_details("Some files couldn't be processed", &text);
+            hide();
         }
         Button::Close => hide(),
     }
@@ -488,6 +503,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         match msg {
             WM_FRAME => {
                 render();
+                LRESULT(0)
+            }
+            WM_TIMER if wp.0 == TIMER_SHOW => {
+                let _ = KillTimer(Some(hwnd), TIMER_SHOW);
+                if let Some((j, a, p)) = with(|c| c.pending.take()).flatten() {
+                    show_now(j, a, p);
+                }
                 LRESULT(0)
             }
             WM_TIMER if wp.0 == TIMER_POLL => {

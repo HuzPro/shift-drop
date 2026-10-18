@@ -53,6 +53,8 @@ enum Phase {
     /// Shown but invisible, waiting for the drag source to tell us what is being dragged.
     Probing,
     Open,
+    /// Esc during a drag: invisible but still under the pointer, so the drop is swallowed.
+    Swallow,
     Closing { chosen: Option<usize> },
 }
 
@@ -162,7 +164,7 @@ pub fn init(on_choose: impl Fn(Choice) + 'static) -> Result<()> {
 }
 
 pub fn is_open() -> bool {
-    with(|w| matches!(w.phase, Some(Phase::Probing | Phase::Open))).unwrap_or(false)
+    with(|w| matches!(w.phase, Some(Phase::Probing | Phase::Open | Phase::Swallow))).unwrap_or(false)
 }
 
 pub fn mode() -> Option<Mode> {
@@ -235,9 +237,31 @@ pub fn cancel() {
     close(None);
 }
 
+/// Esc while dragging. Explorer often never sees the key (the Windows 11 drag tray has focus), so
+/// the wheel fades and keeps catching the drop until the drag ends.
+pub fn escape() {
+    let hwnd = with(|w| {
+        if w.mode != Mode::Drag || !matches!(w.phase, Some(Phase::Probing | Phase::Open)) {
+            return None;
+        }
+        w.phase = Some(Phase::Swallow);
+        w.hot = None;
+        if let Some(d) = &w.data {
+            describe(d, None);
+        }
+        Some(w.hwnd)
+    })
+    .flatten();
+    if let Some(h) = hwnd {
+        unsafe {
+            let _ = PostMessageW(Some(h), WM_FRAME, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
 fn close(chosen: Option<usize>) {
     let hwnd = with(|w| {
-        if !matches!(w.phase, Some(Phase::Probing | Phase::Open)) {
+        if !matches!(w.phase, Some(Phase::Probing | Phase::Open | Phase::Swallow)) {
             return None;
         }
         w.phase = Some(if w.wedges.is_empty() && w.phase == Some(Phase::Probing) {
@@ -410,7 +434,7 @@ impl Wheel {
         match self.phase {
             None => false,
             Some(Phase::Closing { .. }) => true,
-            Some(Phase::Probing) => false,
+            Some(Phase::Probing | Phase::Swallow) => false,
             Some(Phase::Open) => {
                 now.duration_since(self.opened).as_secs_f32() * 1000.0 < OPEN_MS + 40.0 * self.wedges.len() as f32
                     || self.hot_amt.iter().enumerate().any(|(i, a)| {
@@ -572,7 +596,7 @@ fn draw(g: &Gfx, w: &Wheel, now: Instant) -> Result<()> {
     let (cx, cy) = w.centre;
     let p = &w.palette;
     unsafe {
-        if phase == Phase::Probing {
+        if matches!(phase, Phase::Probing | Phase::Swallow) {
             // invisible, but every pixel of the disc is hit-testable so the drag finds us
             let b = g.solid(rgba(0, 0, 0, 1.0 / 255.0))?;
             let r = lay::R_OUT + lay::OVERSHOOT;
@@ -879,6 +903,15 @@ impl IDropTarget_Impl for Target_Impl {
     }
 
     fn DragOver(&self, _keys: MODIFIERKEYS_FLAGS, p: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
+        if with(|w| w.phase == Some(Phase::Swallow)).unwrap_or(false) {
+            unsafe {
+                *effect = DROPEFFECT_NONE;
+                if let Some(h) = helper() {
+                    let _ = h.DragOver(&pt(p), DROPEFFECT_NONE);
+                }
+            }
+            return Ok(());
+        }
         let before = with(|w| w.hot).flatten();
         let (label, data) = with(|w| {
             let h = w.hit(pt(p));
@@ -917,6 +950,9 @@ impl IDropTarget_Impl for Target_Impl {
     fn Drop(&self, data: Ref<IDataObject>, _keys: MODIFIERKEYS_FLAGS, p: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
         let data = data.cloned();
         let target = with(|w| {
+            if w.phase == Some(Phase::Swallow) {
+                return None;
+            }
             if w.files.is_empty() {
                 if let Some(d) = &data {
                     let f = files_of(d);
