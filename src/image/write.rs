@@ -232,6 +232,10 @@ pub fn modern(img: &Img, kind: Modern, quality: u8, ctx: Option<&Ctx>) -> OpResu
         }
     };
     args.push(out.clone().into());
+    if let Some(c) = ctx {
+        c.check()?;
+        c.progress.set(0.5);
+    }
     run(&ff, &args, ctx)?;
     Ok(std::fs::read(&out)?)
 }

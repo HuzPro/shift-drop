@@ -92,6 +92,36 @@ fn webp_and_avif_keep_transparency() {
 }
 
 #[test]
+fn cancelling_a_slow_avif_stops_ffmpeg_and_leaves_nothing_behind() {
+    if shiftdrop::deps::ffmpeg().is_none() {
+        eprintln!("skipped: no ffmpeg");
+        return;
+    }
+    let _turn = HEAVY.lock();
+    let d = scratch("avif-cancel");
+    let src = write_png(&d.join("big.png"), 4000, 3000, |x, y| [((x * 7) ^ (y * 3)) as u8, (x / 9) as u8, (y / 7) as u8, 255]);
+    let t = shiftdrop::ops::Tracker::default();
+    let p = shiftdrop::settings::Prefs { avif_quality: 95, ..Default::default() };
+    let cancelled_at = Mutex::new(None);
+    let r = std::thread::scope(|s| {
+        s.spawn(|| {
+            // wait until ffmpeg is running, give it a moment, then cancel
+            while t.fraction() < 0.5 {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            *cancelled_at.lock().unwrap() = Some(std::time::Instant::now());
+            t.cancel();
+        });
+        image::convert(&src, Format::Avif, &shiftdrop::ops::Ctx { progress: &t, prefs: &p })
+    });
+    assert!(matches!(r, Err(OpError::Cancelled)), "{r:?}");
+    let waited = cancelled_at.lock().unwrap().unwrap().elapsed();
+    assert!(waited.as_millis() < 1500, "ffmpeg was stopped promptly, took {waited:?}");
+    assert_eq!(files_in(&d), ["big.png"]);
+}
+
+#[test]
 fn heic_round_trips_when_this_pc_can_write_it() {
     if !image::heic_encoder_available() {
         eprintln!("skipped: no HEIF encoder on this PC");
