@@ -39,17 +39,57 @@ fn dir_of(input: &Path) -> &Path {
 
 /// `Page 001.pdf` + `jpg` -> `Page 001.jpg`
 pub fn converted(input: &Path, ext: &str) -> PathBuf {
-    join(dir_of(input), &stem_ext(input).0, ext)
+    fit_name(join(dir_of(input), &stem_ext(input).0, ext), 0)
 }
 
 /// `photo.jpg` + `Compressed` + `jpg` -> `photo Compressed.jpg`
 pub fn suffixed(input: &Path, suffix: &str, ext: &str) -> PathBuf {
-    join(dir_of(input), &format!("{} {suffix}", stem_ext(input).0), ext)
+    fit_name(join(dir_of(input), &format!("{} {suffix}", stem_ext(input).0), ext), suffix.chars().count() + 1)
 }
 
 /// `Page 001.pdf` + `Pages` -> folder `Page 001 Pages`
 pub fn folder_for(input: &Path, suffix: &str) -> PathBuf {
-    dir_of(input).join(format!("{} {suffix}", stem_ext(input).0))
+    fit_name(dir_of(input).join(format!("{} {suffix}", stem_ext(input).0)), suffix.chars().count() + 1)
+}
+
+/// Shortens a stem that would push the name past what Windows allows (255 per name, and our temp
+/// name adds ~10), keeping the last `keep` characters (a tool suffix) intact.
+fn fit_name(want: PathBuf, keep: usize) -> PathBuf {
+    fit(want, keep, false)
+}
+
+/// Like the default naming, but also keeps the whole path under MAX_PATH, for writers that can't
+/// take longer paths (Windows Imaging Component without long-path support switched on).
+pub fn fit_path(want: PathBuf, keep: usize) -> PathBuf {
+    fit(want, keep, true)
+}
+
+fn fit(want: PathBuf, keep: usize, whole_path: bool) -> PathBuf {
+    let (stem, ext) = stem_ext(&want);
+    let dir = want.parent().map(Path::to_path_buf).unwrap_or_default();
+    let dir_len = dir.as_os_str().encode_wide().count() + 1;
+    let ext_len = if ext.is_empty() { 0 } else { ext.encode_utf16().count() + 1 };
+    let room = if whole_path { 240usize.saturating_sub(dir_len).min(230) } else { 240 };
+    let budget = room.saturating_sub(ext_len);
+    let chars: Vec<char> = stem.chars().collect();
+    if stem.encode_utf16().count() <= budget || chars.len() <= keep {
+        return want;
+    }
+    let tail: String = chars[chars.len() - keep..].iter().collect();
+    let room = budget.saturating_sub(tail.encode_utf16().count());
+    let mut head = String::new();
+    for c in &chars[..chars.len() - keep] {
+        if head.encode_utf16().count() + c.len_utf16() > room {
+            break;
+        }
+        head.push(*c);
+    }
+    let head = head.trim_end_matches(['.', ' ']);
+    if head.is_empty() {
+        return want;
+    }
+    let name = format!("{head}{tail}");
+    dir.join(if ext.is_empty() { name } else { format!("{name}.{ext}") })
 }
 
 /// n = 1 gives the path itself, n >= 2 gives `stem (n).ext` like Explorer.
@@ -263,6 +303,20 @@ mod tests {
     fn tools_add_a_suffix_and_folders_get_one_too() {
         assert_eq!(suffixed(Path::new(r"C:\a\photo 2.jpg"), "Compressed", "jpg"), PathBuf::from(r"C:\a\photo 2 Compressed.jpg"));
         assert_eq!(folder_for(Path::new(r"C:\a\Page 001.pdf"), "Pages"), PathBuf::from(r"C:\a\Page 001 Pages"));
+    }
+
+    #[test]
+    fn a_name_at_the_windows_limit_still_gets_an_output_with_its_suffix() {
+        let d = scratch("long");
+        let stem: String = "写真 holiday ".repeat(40).chars().take(250).collect();
+        let input = d.join(format!("{stem}.png"));
+        let want = suffixed(&input, "Compressed", "jpg");
+        let name = want.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(name.encode_utf16().count() <= 240, "{} chars", name.encode_utf16().count());
+        assert!(name.ends_with(" Compressed.jpg"));
+        let p = Pending::new(want).unwrap();
+        fs::write(p.tmp(), b"x").unwrap();
+        assert!(p.commit().unwrap().exists());
     }
 
     #[test]

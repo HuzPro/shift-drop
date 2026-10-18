@@ -373,37 +373,10 @@ fn pdf_page(src: &Src, quality: u8) -> OpResult<PdfImage> {
 
 /// Shortens the stem so the output, its temp name and any " (n)" stay inside Windows' 255-char
 /// name and 260-char path limits. The last `keep` characters (a tool's suffix) survive.
-fn fit_name(want: PathBuf, keep: usize) -> PathBuf {
-    let (stem, ext) = stem_ext(&want);
-    let dir = want.parent().map(Path::to_path_buf).unwrap_or_default();
-    let dir_len = dir.as_os_str().encode_wide().count() + 1;
-    let ext_len = if ext.is_empty() { 0 } else { ext.encode_utf16().count() + 1 };
-    let budget = 240usize.saturating_sub(dir_len).min(230).saturating_sub(ext_len);
-    let chars: Vec<char> = stem.chars().collect();
-    if stem.encode_utf16().count() <= budget || chars.len() <= keep {
-        return want;
-    }
-    let tail: String = chars[chars.len() - keep..].iter().collect();
-    let room = budget.saturating_sub(tail.encode_utf16().count());
-    let mut head = String::new();
-    for c in &chars[..chars.len() - keep] {
-        if head.encode_utf16().count() + c.len_utf16() > room {
-            break;
-        }
-        head.push(*c);
-    }
-    let head = head.trim_end_matches(['.', ' ']);
-    if head.is_empty() {
-        return want;
-    }
-    let name = format!("{head}{tail}");
-    dir.join(if ext.is_empty() { name } else { format!("{name}.{ext}") })
-}
-
 fn out_path(input: &Path, suffix: Option<&str>, ext: &str) -> PathBuf {
     match suffix {
-        Some(s) => fit_name(naming::suffixed(input, s, ext), s.chars().count() + 1),
-        None => fit_name(naming::converted(input, ext), 0),
+        Some(s) => naming::fit_path(naming::suffixed(input, s, ext), s.chars().count() + 1),
+        None => naming::fit_path(naming::converted(input, ext), 0),
     }
 }
 
