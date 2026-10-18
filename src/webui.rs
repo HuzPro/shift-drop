@@ -585,6 +585,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 LRESULT(0)
             }
             WM_ERASEBKGND => LRESULT(1),
+            WM_ACTIVATE if wp.0 & 0xFFFF != 0 => {
+                // hand focus to the page so the click that activated the window also reaches it
+                let c = WINDOWS.with(|ws| ws.borrow().iter().find(|x| x.hwnd == hwnd).and_then(|x| x.controller.clone()));
+                if let Some(c) = c {
+                    let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+                }
+                DefWindowProcW(hwnd, msg, wp, lp)
+            }
             WM_SETTINGCHANGE => {
                 let s = crate::app::settings();
                 style_glass(hwnd, &s);
