@@ -461,7 +461,7 @@ function makeDom(opts = {}) {
   class Win extends Node {}
   const win = new Win();
 
-  const raf = (fn) => setTimeout(() => fn(Date.now()), 1);
+  const raf = (fn) => setTimeout(() => fn(performance.now()), 4);
   class Observer { constructor(fn) { this.fn = fn; } observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } }
   class Intersect extends Observer {
     observe(el) { setTimeout(() => this.fn([{ target: el, isIntersecting: true, intersectionRatio: 1 }], this), 0); }

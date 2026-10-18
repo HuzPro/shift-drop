@@ -156,7 +156,7 @@ function boot(sc) {
       },
     },
   };
-  ctx = vm.createContext({ ...globals, console, setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, structuredClone, Promise, Math, JSON, Date, URL, Intl, TextEncoder });
+  ctx = vm.createContext({ ...globals, performance, console, setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, structuredClone, Promise, Math, JSON, Date, URL, Intl, TextEncoder });
   ctx.window = ctx;
   ctx.self = ctx;
   ctx.globalThis = ctx;
