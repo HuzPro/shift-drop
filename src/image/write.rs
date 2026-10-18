@@ -213,20 +213,14 @@ pub fn modern(img: &Img, kind: Modern, quality: u8, ctx: Option<&Ctx>) -> OpResu
             work.path("out.webp")
         }
         Modern::Avif => {
+            // the alpha plane goes in a second, grey stream; it must not keep the PNG's RGB
+            // colour matrix, which libaom only accepts for 4:4:4
+            let colour = "format=yuv420p,setparams=colorspace=bt470bg:range=tv";
             if img.has_alpha() {
-                args.extend(
-                    [
-                        "-filter_complex",
-                        "[0:v]format=rgba,split[c][a];[c]format=yuv420p[c2];[a]alphaextract[a2]",
-                        "-map",
-                        "[c2]",
-                        "-map",
-                        "[a2]",
-                    ]
-                    .map(OsString::from),
-                );
+                let graph = format!("[0:v]format=rgba,split[c][a];[c]{colour}[c2];[a]alphaextract,setparams=colorspace=bt470bg:range=pc[a2]");
+                args.extend(["-filter_complex".into(), graph.into(), "-map".into(), "[c2]".into(), "-map".into(), "[a2]".into()]);
             } else {
-                args.extend(["-pix_fmt", "yuv420p"].map(OsString::from));
+                args.extend(["-vf".into(), OsString::from(colour)]);
             }
             let crf = (100 - q) * 63 / 100;
             args.extend(

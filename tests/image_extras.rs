@@ -1,0 +1,190 @@
+mod image_common;
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use image_common::*;
+use shiftdrop::catalog::{Format, ToolId};
+use shiftdrop::image;
+use shiftdrop::ops::OpError;
+use shiftdrop::tools::{Annotate, Color, Mark, Metadata, Params};
+
+/// Big jobs in this file take turns so they don't stack up in memory.
+static HEAVY: Mutex<()> = Mutex::new(());
+
+const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
+  <rect x="0" y="0" width="100" height="100" fill="#ff0000"/>
+  <circle cx="150" cy="50" r="40" fill="#0000ff" fill-opacity="0.5"/>
+  <text x="10" y="90" font-family="Segoe UI" font-size="20" fill="#000">Hi ü</text>
+</svg>"##;
+
+fn convert(p: &std::path::Path, to: Format) -> Result<PathBuf, OpError> {
+    with_ctx(|ctx| image::convert(p, to, ctx)).map(|mut v| v.remove(0))
+}
+
+#[test]
+fn an_svg_renders_at_least_1024_pixels_on_its_long_side_with_text_and_transparency() {
+    let d = scratch("svg");
+    let src = d.join("logo.svg");
+    std::fs::write(&src, SVG).unwrap();
+    assert_eq!(image::dimensions(&src).unwrap(), (1024, 512));
+    let out = convert(&src, Format::Png).unwrap();
+    let img = decode(&out).unwrap();
+    assert_eq!((img.w, img.h), (1024, 512));
+    assert_eq!(img.at(100, 100), [0, 0, 255, 255], "red square");
+    assert_eq!(img.at(1000, 10)[3], 0, "outside the circle is transparent");
+    assert!((100..140).contains(&img.at(768, 256)[3]), "half-transparent circle");
+    let dark = (50..250).flat_map(|x| (380..470).map(move |y| (x, y))).filter(|&(x, y)| img.at(x, y)[0] < 60 && img.at(x, y)[2] < 60).count();
+    assert!(dark > 200, "the text was rendered ({dark} dark pixels)");
+}
+
+#[test]
+fn an_svg_converts_to_every_format_the_wheel_offers() {
+    let d = scratch("svg-all");
+    let src = d.join("icon.svg");
+    std::fs::write(&src, SVG).unwrap();
+    for to in [Format::Png, Format::Jpg, Format::Webp, Format::Pdf, Format::Ico] {
+        if to == Format::Webp && shiftdrop::deps::ffmpeg().is_none() {
+            continue;
+        }
+        let out = convert(&src, to).unwrap();
+        assert_eq!(out, d.join(format!("icon.{}", to.ext())));
+    }
+}
+
+#[test]
+fn a_big_svg_is_not_scaled_up_and_a_broken_one_is_refused() {
+    let d = scratch("svg-edge");
+    let big = d.join("poster.svg");
+    std::fs::write(&big, r#"<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="1000"><rect width="3000" height="1000" fill="green"/></svg>"#).unwrap();
+    assert_eq!(image::dimensions(&big).unwrap(), (3000, 1000));
+    for (name, body) in [("cut.svg", &SVG[..60]), ("text.svg", "hello"), ("empty.svg", "")] {
+        std::fs::write(d.join(name), body).unwrap();
+        assert!(matches!(convert(&d.join(name), Format::Png), Err(OpError::BadInput(_))), "{name}");
+    }
+}
+
+#[test]
+fn webp_and_avif_keep_transparency() {
+    if shiftdrop::deps::ffmpeg().is_none() {
+        eprintln!("skipped: no ffmpeg");
+        return;
+    }
+    let d = scratch("modern");
+    let src = write_png(&d.join("sticker.png"), 65, 33, |x, _| if x < 32 { [0, 200, 0, 255] } else { [0, 0, 0, 0] });
+    for to in [Format::Webp, Format::Avif] {
+        let out = convert(&src, to).unwrap();
+        if to == Format::Avif {
+            // Windows' AVIF decoder ignores the alpha plane, so check the file carries one
+            let b = std::fs::read(&out).unwrap();
+            assert!(b.windows(4).any(|w| w == b"auxl") && b.windows(4).any(|w| w == b"auxC"), "AVIF has an alpha item");
+        }
+        let Some(img) = decode(&out) else {
+            eprintln!("skipped reading {to:?} back: no decoder on this PC");
+            continue;
+        };
+        assert_eq!((img.w, img.h), (65, 33), "{to:?}");
+        assert!(img.at(10, 10)[3] > 240 && img.at(10, 10)[1] > 150, "{to:?} opaque green kept");
+        if to == Format::Webp {
+            assert!(img.at(55, 10)[3] < 15, "transparent kept, got {:?}", img.at(55, 10));
+        }
+    }
+}
+
+#[test]
+fn heic_round_trips_when_this_pc_can_write_it() {
+    if !image::heic_encoder_available() {
+        eprintln!("skipped: no HEIF encoder on this PC");
+        return;
+    }
+    let d = scratch("heic");
+    let src = write_jpeg(
+        &d.join("IMG 1.jpg"),
+        321,
+        241,
+        photo,
+        &[Tag::Str("/app1/ifd/gps/{ushort=1}", "N"), Tag::Rationals("/app1/ifd/gps/{ushort=2}", vec![(51, 1), (30, 1), (0, 1)])],
+    );
+    let heic = convert(&src, Format::Heic).unwrap();
+    assert_eq!(heic, d.join("IMG 1.heic"));
+    assert_eq!(&std::fs::read(&heic).unwrap()[4..8], b"ftyp");
+    assert_eq!(image::dimensions(&heic).unwrap(), (321, 241));
+    let back = convert(&heic, Format::Png).unwrap();
+    assert!(diff(&decode(&back).unwrap(), &decode(&src).unwrap()) < 12.0);
+    assert!(image::read_metadata(&heic).unwrap().contains_key("GPS latitude"));
+    let out = with_ctx(|ctx| image::tool(ToolId::Metadata, &[heic.clone()], &Params::Metadata(Metadata { strip_location: true, ..Default::default() }), ctx)).unwrap().remove(0);
+    assert!(!image::read_metadata(&out).unwrap().contains_key("GPS latitude"));
+    assert!(decode(&out).is_some(), "still a valid HEIC");
+}
+
+#[test]
+fn a_cut_out_keeps_the_subject_and_clears_the_background_for_each_file() {
+    if !image::cutout_available() {
+        eprintln!("skipped: no ONNX Runtime or cut-out model");
+        return;
+    }
+    let _turn = HEAVY.lock();
+    let d = scratch("cutout");
+    let ball = |x: u32, y: u32| {
+        let (dx, dy) = (x as i32 - 200, y as i32 - 150);
+        if dx * dx + dy * dy < 90 * 90 { [230, 40, 30, 255] } else { [40, 120, 220, 255] }
+    };
+    let a = write_png(&d.join("ball.png"), 400, 300, ball);
+    let b = write_jpeg(&d.join("ball 2.jpg"), 400, 300, ball, &[]);
+    let outs = with_ctx(|ctx| image::tool(ToolId::CutOut, &[a, b], &Params::CutOut, ctx)).unwrap();
+    assert_eq!(outs, [d.join("ball Cutout.png"), d.join("ball 2 Cutout.png")]);
+    for o in outs {
+        let img = decode(&o).unwrap();
+        assert_eq!((img.w, img.h), (400, 300));
+        assert!(img.at(200, 150)[3] > 200, "the ball stays");
+        assert!(img.at(10, 10)[3] < 40, "the background goes");
+    }
+}
+
+#[test]
+fn a_preview_is_made_once_and_remade_when_the_file_changes() {
+    let d = scratch("preview");
+    let src = write_png(&d.join("p.png"), 3000, 2000, photo);
+    let p1 = image::preview(&src, 800).unwrap();
+    assert!(is_jpeg(&p1), "opaque previews are JPEG");
+    let img = decode(&p1).unwrap();
+    assert_eq!((img.w, img.h), (800, 533));
+    assert_eq!(image::preview(&src, 800).unwrap(), p1, "cached");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    write_png(&src, 300, 200, |_, _| [0, 0, 0, 0]);
+    let p2 = image::preview(&src, 800).unwrap();
+    assert_ne!(p2, p1);
+    assert!(is_png(&p2), "transparent previews are PNG");
+    assert_eq!(decode(&p2).unwrap().w, 300, "never scaled up");
+}
+
+#[test]
+fn ocr_finds_printed_words_where_they_are() {
+    let d = scratch("ocr");
+    let src = write_png(&d.join("note.png"), 900, 300, |_, _| [255, 255, 255, 255]);
+    let marks = vec![Mark::Text { at: (100.0, 100.0), text: "INVOICE 2026".into(), size: 64.0, color: Color::default(), background: None }];
+    let page = with_ctx(|ctx| image::tool(ToolId::Annotate, &[src], &Params::Annotate(Annotate { marks }), ctx)).unwrap().remove(0);
+    let words = image::detect_text(&page).unwrap();
+    if words.is_empty() {
+        eprintln!("skipped: no OCR language on this PC");
+        return;
+    }
+    let (_, r) = words.iter().find(|(w, _)| w.contains("INVOICE")).unwrap_or_else(|| panic!("{words:?}"));
+    assert!((80.0..140.0).contains(&r.x) && (90.0..150.0).contains(&r.y), "{r:?}");
+}
+
+#[test]
+fn face_detection_on_a_picture_without_faces_is_an_empty_list() {
+    let d = scratch("faces");
+    let src = write_png(&d.join("wall.png"), 640, 480, photo);
+    assert!(image::detect_faces(&src).unwrap().is_empty());
+}
+
+#[test]
+fn a_50_megapixel_photo_converts_to_jpg() {
+    let _turn = HEAVY.lock();
+    let d = scratch("huge");
+    let src = write_png(&d.join("big.png"), 8660, 5774, photo);
+    let out = convert(&src, Format::Jpg).unwrap();
+    assert_eq!(image::dimensions(&out).unwrap(), (8660, 5774));
+}

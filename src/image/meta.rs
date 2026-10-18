@@ -489,6 +489,15 @@ pub fn strip_gps(b: &mut Vec<u8>) {
         tiff_at(b, i + k + 6);
         i += k + 6;
     }
+    if b.get(4..8) == Some(b"ftyp") {
+        // HEIF/AVIF Exif items: a 4-byte offset to the TIFF header, often 0 with no "Exif" prefix
+        let starts: Vec<usize> = (4..b.len().saturating_sub(4))
+            .filter(|&p| matches!(&b[p..p + 4], b"II\x2A\0" | b"MM\0\x2A") && b[p - 4..p] == [0, 0, 0, 0])
+            .collect();
+        for p in starts {
+            tiff_at(b, p);
+        }
+    }
     if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") {
         let mut i = 12;
         while i + 8 <= b.len() {

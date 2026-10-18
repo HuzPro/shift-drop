@@ -353,6 +353,15 @@ pub fn encode(raw: &Raw, e: &Encode, ctx: Option<&Ctx>) -> OpResult<Vec<u8>> {
                 let _ = unsafe { w.SetMetadataByName(&HSTRING::from(*name), &v.0) };
             }
         }
+        // WIC has no policy name for the coordinates themselves, so the GPS directory is copied
+        // tag by tag (PNG has nowhere to put it)
+        let to = if e.container == GUID_ContainerFormatJpeg { "/app1/ifd/gps" } else { "/ifd/gps" };
+        for id in 0..32 {
+            let v = ["/app1/ifd/gps", "/ifd/gps"].iter().find_map(|from| query(q, &format!("{from}/{{ushort={id}}}")));
+            if let Some(v) = v {
+                let _ = unsafe { w.SetMetadataByName(&HSTRING::from(format!("{to}/{{ushort={id}}}")), &v.0) };
+            }
+        }
     }
     if fmt == raw.fmt {
         let rows = ((16 << 20) / raw.stride.max(1)).max(1);
