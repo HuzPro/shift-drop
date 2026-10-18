@@ -34,6 +34,10 @@ fn env() -> OpResult<&'static Environment> {
     static ENV: OnceLock<Result<Environment, String>> = OnceLock::new();
     ENV.get_or_init(|| {
         let dll = deps::onnxruntime().ok_or("onnxruntime.dll is missing")?;
+        // load the DirectML we ship first; otherwise Windows' older System32 copy would be used
+        if let Some(dml) = dll.parent().map(|d| d.join("DirectML.dll")).filter(|p| p.is_file()) {
+            let _ = ort::util::preload_dylib(dml);
+        }
         ort::init_from(&dll).map_err(|e| e.to_string())?.with_name("ShiftDrop").with_telemetry(false).build().map_err(|e| e.to_string())
     })
     .as_ref()
