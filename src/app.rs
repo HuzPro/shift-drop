@@ -74,6 +74,18 @@ fn forward_to_running(args: &[String]) -> bool {
     }
 }
 
+/// Asks a running ShiftDrop to exit and waits up to five seconds for it to go.
+pub fn quit_running() {
+    if forward_to_running(&["shiftdrop".into(), "--quit".into()]) {
+        for _ in 0..50 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if unsafe { FindWindowW(w!("ShiftDropHost"), None) }.map(|h| h.is_invalid()).unwrap_or(true) {
+                break;
+            }
+        }
+    }
+}
+
 /// Lets native menus follow dark mode (uxtheme's undocumented SetPreferredAppMode).
 fn allow_dark_menus() {
     unsafe {
@@ -107,8 +119,11 @@ pub fn run(args: Vec<String>) -> Result<()> {
         let rid = RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: host };
         RegisterRawInputDevices(&[rid], std::mem::size_of::<RAWINPUTDEVICE>() as u32)?;
 
-        let settings = Settings::load();
-        let first_run = !crate::settings::data_dir().join("settings.json").exists();
+        let mut settings = Settings::load();
+        let first_run = !settings.welcomed;
+        if first_run {
+            settings.welcomed = true;
+        }
         let caps = crate::run::caps();
         APP.with(|a| {
             *a.borrow_mut() = Some(App {
@@ -123,7 +138,6 @@ pub fn run(args: Vec<String>) -> Result<()> {
         });
         if first_run {
             let _ = settings.save();
-            shell::set_context_menu(settings.context_menu);
         }
         apply_settings(&settings);
         add_tray(host);

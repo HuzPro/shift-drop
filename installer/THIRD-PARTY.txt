@@ -1,0 +1,21 @@
+ShiftDrop ships these third-party components in its bin and models folders.
+
+FFmpeg 8.1.3 (ffmpeg.exe, ffprobe.exe and the av*/sw* DLLs)
+  Licence: GNU Lesser General Public License 2.1 or later (LGPL build, no GPL parts).
+  ShiftDrop runs FFmpeg as a separate program and does not modify it.
+  Build: BtbN/FFmpeg-Builds, autobuild-2026-10-18-13-01, win64-lgpl-shared-8.1.
+  Source code: https://ffmpeg.org/download.html and https://github.com/BtbN/FFmpeg-Builds
+  Full licence: bin\FFMPEG-LICENSE.txt
+
+PDFium (pdfium.dll), chromium/8100 build from bblanchon/pdfium-binaries
+  Licence: BSD-3-Clause and Apache-2.0. See bin\PDFIUM-LICENSE.txt
+
+ONNX Runtime 1.24.4 with DirectML (onnxruntime.dll)
+  Licence: MIT. See bin\ONNXRUNTIME-LICENSE.txt
+
+DirectML 1.15.4 (DirectML.dll)
+  Licence: Microsoft Software License Terms for DirectML (redistributable). See bin\DIRECTML-LICENSE.txt
+
+BiRefNet lite (models\cutout.onnx), background removal model
+  Licence: MIT. https://github.com/ZhengPeng7/BiRefNet
+  ONNX export: https://huggingface.co/onnx-community/BiRefNet_lite-ONNX

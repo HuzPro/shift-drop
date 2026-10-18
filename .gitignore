@@ -3,3 +3,4 @@ target-app/
 vendor/
 dist/
 *.log
+.claude/

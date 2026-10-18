@@ -106,6 +106,8 @@ pub struct Settings {
     pub paused: bool,
     pub hidden: Vec<WedgeId>,
     pub prefs: Prefs,
+    /// The welcome tour has been shown once.
+    pub welcomed: bool,
 }
 
 impl Default for Settings {
@@ -122,6 +124,7 @@ impl Default for Settings {
             paused: false,
             hidden: vec![],
             prefs: Prefs::default(),
+            welcomed: false,
         }
     }
 }
