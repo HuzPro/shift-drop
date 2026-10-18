@@ -947,5 +947,6 @@ $('#apply').onclick = async () => {
   sd.post('apply', { params: p });
 };
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.target === document.body)) $('#apply').click();
+  if (e.key !== 'Enter' || e.defaultPrevented) return;
+  if (e.ctrlKey || e.target === document.body || (e.target.matches && e.target.matches('#panel input[type=text]'))) $('#apply').click();
 });
