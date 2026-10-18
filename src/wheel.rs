@@ -894,6 +894,7 @@ impl IDropTarget_Impl for Target_Impl {
             if let (Some(hwnd), Some(d), Some(h)) = (hwnd, &data, helper()) {
                 describe(d, label.as_deref());
                 let _ = h.DragEnter(hwnd, d, &pt(p), *effect);
+
             }
             if let Some(hwnd) = hwnd {
                 let _ = PostMessageW(Some(hwnd), WM_FRAME, WPARAM(0), LPARAM(0));
