@@ -105,8 +105,20 @@ impl Disp {
         self.invoke(name, DISPATCH_PROPERTYPUT, vec![("", value.into())]).map(|_| ())
     }
 
+    /// A method. Only DISPATCH_METHOD: with PROPERTYGET too, Word reads some methods (BreakLink)
+    /// as properties and silently doesn't run them.
     pub fn call(&self, name: &str, args: Vec<Arg>) -> ComResult<VARIANT> {
-        self.invoke(name, DISPATCH_METHOD | DISPATCH_PROPERTYGET, args)
+        self.invoke(name, DISPATCH_METHOD, args)
+    }
+
+    /// An indexed property such as `Worksheet.Range("A1:B2")`.
+    pub fn at(&self, name: &str, args: Vec<Arg>) -> ComResult<Disp> {
+        Disp::from_variant(&self.invoke(name, DISPATCH_PROPERTYGET | DISPATCH_METHOD, args)?)
+    }
+
+    /// `collection.Item(index)`.
+    pub fn item(&self, index: impl Into<VARIANT>) -> ComResult<Disp> {
+        self.at("Item", vec![("", index.into())])
     }
 
     pub fn call_obj(&self, name: &str, args: Vec<Arg>) -> ComResult<Disp> {

@@ -700,6 +700,8 @@ impl Drop for PdfPromptOff {
     }
 }
 
+/// Opens read-only. The document keeps Word's default visibility: Word itself is hidden so no
+/// window shows, and in a Visible=false document some methods (BreakLink) silently do nothing.
 fn word_open(s: &Session, src: &Path) -> OpResult<Disp> {
     let _prompt = (stem_ext(src).1 == "pdf").then(|| PdfPromptOff::new(&s.app.string("Version").unwrap_or_else(|_| "16.0".into())));
     s.app
@@ -716,7 +718,6 @@ fn word_open(s: &Session, src: &Path) -> OpResult<Disp> {
                 ("Revert", false.into()),
                 ("WritePasswordDocument", NO_PASSWORD.into()),
                 ("WritePasswordTemplate", NO_PASSWORD.into()),
-                ("Visible", false.into()),
                 ("OpenAndRepair", false.into()),
                 ("NoEncodingDialog", true.into()),
             ],
@@ -738,7 +739,31 @@ fn word(s: &Session, src: &Path, to: Format, out: &Path) -> OpResult<Vec<(String
     Ok(vec![(String::new(), file)])
 }
 
+/// Runs `act` on every field that pulls in other files or data (INCLUDEPICTURE, LINK, DDE, ...),
+/// in every part of the document, last first. Updating one makes Word show a security prompt,
+/// even when hidden.
+fn outside_fields(doc: &Disp, act: impl Fn(&Disp) -> com::ComResult<()>) {
+    const OUTSIDE: [&str; 5] = ["INCLUDE", "LINK", "DDE", "IMPORT", "DATABASE"];
+    let Ok(stories) = doc.obj("StoryRanges") else { return };
+    for kind in 1..=17 {
+        let mut range = stories.item(kind).ok();
+        while let Some(r) = range {
+            if let Ok(fields) = r.obj("Fields") {
+                for i in (1..=fields.int("Count").unwrap_or(0)).rev() {
+                    let Ok(field) = fields.item(i) else { continue };
+                    let code = field.obj("Code").and_then(|c| c.string("Text")).unwrap_or_default().trim_start().to_ascii_uppercase();
+                    if OUTSIDE.iter().any(|k| code.starts_with(k)) {
+                        let _ = act(&field);
+                    }
+                }
+            }
+            range = r.obj("NextStoryRange").ok();
+        }
+    }
+}
+
 fn word_save(doc: &Disp, to: Format, out: &Path) -> OpResult<PathBuf> {
+    outside_fields(doc, |f| f.put("Locked", true));
     if to == Format::Pdf {
         let file = out.join("out.pdf");
         doc.call(
@@ -786,11 +811,12 @@ pub fn html_to_docx(html: &Path, out: &Path, ctx: &Ctx) -> OpResult<()> {
             let r = (|| -> OpResult<()> {
                 let shapes = doc.obj("InlineShapes")?;
                 for i in 1..=shapes.int("Count")? {
-                    if let Ok(link) = shapes.call_obj("Item", vec![("", i.into())]).and_then(|p| p.obj("LinkFormat")) {
+                    if let Ok(link) = shapes.item(i).and_then(|p| p.obj("LinkFormat")) {
                         let _ = link.put("SavePictureWithDocument", true);
                         let _ = link.call("BreakLink", vec![]);
                     }
                 }
+                outside_fields(&doc, |f| f.call("Unlink", vec![]).map(|_| ()));
                 doc.call("SaveAs2", vec![("FileName", path_var(&target)), ("FileFormat", 16.into()), ("AddToRecentFiles", false.into())])?;
                 Ok(())
             })();
@@ -847,7 +873,7 @@ fn sheets_with_data(s: &Session, wb: &Disp) -> OpResult<Vec<(i32, String)>> {
     let counter = s.app.obj("WorksheetFunction")?;
     let mut found = vec![];
     for i in 1..=sheets.int("Count")? {
-        let ws = sheets.call_obj("Item", vec![("", i.into())])?;
+        let ws = sheets.item(i)?;
         if ws.int("Visible")? != -1 {
             continue;
         }
@@ -892,7 +918,7 @@ fn excel_save(s: &Session, wb: &Disp, to: Format, out: &Path) -> OpResult<Vec<(S
             let mut files = vec![];
             for (n, (i, name)) in found.iter().enumerate() {
                 s.step(0.4 + 0.5 * n as f32 / found.len() as f32)?;
-                sheets.call_obj("Item", vec![("", (*i).into())])?.call("Activate", vec![])?;
+                sheets.item(*i)?.call("Activate", vec![])?;
                 let file = out.join(format!("sheet{i}.txt"));
                 wb.call(
                     "SaveAs",
@@ -1024,13 +1050,13 @@ fn fill_sheet(s: &Session, rows: &[Vec<String>], cols: usize, title: &str, to: F
     const CHUNK: usize = 10_000;
     let wb = s.app.obj("Workbooks")?.call_obj("Add", vec![("Template", (-4167).into())])?;
     let r = (|| -> OpResult<()> {
-        let ws = wb.obj("Worksheets")?.call_obj("Item", vec![("", 1.into())])?;
+        let ws = wb.obj("Worksheets")?.item(1)?;
         let _ = ws.put("Name", title);
         for (i, chunk) in rows.chunks(CHUNK).enumerate() {
             s.step(0.1 + 0.6 * (i * CHUNK) as f32 / rows.len() as f32)?;
             let top = i * CHUNK + 1;
             let address = format!("A{top}:{}{}", column_name(cols), top + chunk.len() - 1);
-            ws.call_obj("Range", vec![("", address.as_str().into())])?.put("Value2", grid(chunk, cols)?)?;
+            ws.at("Range", vec![("", address.as_str().into())])?.put("Value2", grid(chunk, cols)?)?;
         }
         let _ = ws.obj("UsedRange").and_then(|u| u.obj("Columns")).and_then(|c| c.call("AutoFit", vec![]));
         s.step(0.8)?;
@@ -1094,7 +1120,7 @@ fn slides_save(s: &Session, pres: &Disp, to: Format, out: &Path, stem: &str) -> 
             for i in 1..=n {
                 s.step(0.4 + 0.5 * i as f32 / n as f32)?;
                 let file = out.join(format!("{i}.{}", to.ext()));
-                all.call_obj("Item", vec![("", i.into())])?.call(
+                all.item(i)?.call(
                     "Export",
                     vec![
                         ("FileName", path_var(&file)),

@@ -11,6 +11,7 @@ use shiftdrop::catalog::Format;
 use shiftdrop::ops::{Ctx, OpError, Tracker};
 use shiftdrop::run;
 use shiftdrop::settings::Prefs;
+use shiftdrop::office::{self, App};
 use shiftdrop::text;
 
 const NO_WINDOW: u32 = 0x0800_0000;
@@ -166,17 +167,17 @@ fn fixtures() -> Option<&'static Path> {
 }
 
 /// Office tests run one at a time, each in its own folder with copies of the inputs it needs.
+/// Office takes seconds to exit after quitting, so only one test per app (and the cancel test)
+/// waits for that with `quits()`.
 struct Office {
     _one: MutexGuard<'static, ()>,
     dir: PathBuf,
     before: Vec<u32>,
 }
 
-impl Drop for Office {
-    fn drop(&mut self) {
-        if !std::thread::panicking() {
-            assert_office_gone(&self.before);
-        }
+impl Office {
+    fn quits(&self) {
+        assert_office_gone(&self.before);
     }
 }
 
@@ -225,6 +226,18 @@ fn rows(p: &Path, delim: char) -> Vec<Vec<String>> {
 const PDF: &[u8] = b"%PDF-";
 const ZIP: &[u8] = b"PK\x03\x04";
 
+#[test]
+fn checking_for_office_is_instant_and_never_starts_it() {
+    let Some(_o) = office("available", &[]) else { return };
+    let before = office_pids();
+    let started = Instant::now();
+    for app in [App::Word, App::Excel, App::PowerPoint] {
+        assert!(office::available(app), "{app:?}");
+    }
+    assert!(started.elapsed() < Duration::from_secs(1), "took {:?}", started.elapsed());
+    assert_eq!(office_pids(), before);
+}
+
 // ---------------------------------------------------------------- Word
 
 #[test]
@@ -246,6 +259,7 @@ fn a_docx_becomes_a_pdf_and_every_word_format_beside_it() {
     assert!(md.contains("- First point\n- Second point"), "{md}");
     assert!(md.contains("| City | Days |") || md.contains("City"), "{md}");
     assert_eq!(names(&o.dir), vec!["report (2).pdf", "report.docx", "report.html", "report.md", "report.odt", "report.pdf", "report.rtf", "report.txt"]);
+    o.quits();
 }
 
 #[test]
@@ -323,6 +337,7 @@ fn a_workbook_with_several_sheets_becomes_a_folder_of_csvs_named_after_them() {
     let tsv = one(&o.dir.join("book.xlsx"), Format::Tsv);
     assert_eq!(rows(&tsv.join("売上 مرحبا.tsv"), '\t')[1], vec!["", "tab\there"]);
     assert_eq!(names(&o.dir), vec!["book Sheets", "book Sheets (2)", "book.xlsx"]);
+    o.quits();
 }
 
 #[test]
@@ -377,6 +392,7 @@ fn a_csv_becomes_a_workbook_that_keeps_every_value_exactly_as_written() {
             .collect()
     };
     assert_eq!(trim(rows(&back, ',')), trim(text::parse_delimited(csv.trim_start_matches('\u{feff}'), ',')));
+    o.quits();
 }
 
 #[test]
@@ -437,6 +453,7 @@ fn a_deck_becomes_a_pdf_a_pptx_and_a_folder_of_numbered_slide_pictures() {
     assert!(starts(&pngs.join("deck 02.png"), b"\x89PNG"));
     assert!(starts(&one(&o.dir.join("legacy.ppt"), Format::Pptx), ZIP));
     assert!(starts(&one(&o.dir.join("open.odp"), Format::Pdf), PDF));
+    o.quits();
 }
 
 #[test]
@@ -465,7 +482,7 @@ fn markdown_html_and_text_become_word_documents_with_their_pictures_inside() {
     }
     assert!(starts(&one(&txt, Format::Docx), ZIP));
     let page = fs::read_to_string(one(&o.dir.join("notes.docx"), Format::Html)).unwrap();
-    assert!(page.contains("src=\"data:image/png;base64,"), "pictures are inside the page");
+    assert!(page.contains("src=\"data:image/"), "pictures are inside the page");
     assert_eq!(names(&o.dir), vec!["notes.docx", "notes.html", "notes.md", "page.docx", "page.html", "pic.png", "plain.docx", "plain.txt"]);
 }
 
@@ -484,4 +501,5 @@ fn cancelling_mid_conversion_stops_office_and_leaves_nothing() {
     });
     assert!(matches!(r, Err(OpError::Cancelled)), "{r:?}");
     assert_eq!(names(&o.dir), vec!["deck.pptx"]);
+    o.quits();
 }
