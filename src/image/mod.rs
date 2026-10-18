@@ -174,6 +174,9 @@ fn decode_error(ext: &str, e: &windows::core::Error) -> OpError {
     damaged(ext)
 }
 
+/// The auxiliary-image type an AVIF alpha plane is tagged with.
+const AVIF_ALPHA: &[u8] = b"urn:mpeg:mpegB:cicp:systems:auxiliary:alpha";
+
 /// Pixel count above which an image is refused rather than risking running out of memory.
 const MAX_PIXELS: u64 = 1 << 29;
 
@@ -231,7 +234,23 @@ fn load_bytes(bytes: Vec<u8>, ext: String, fit: Option<u32>, ctx: Option<&Ctx>) 
             ((frame.w as f64 * k).round() as u32, (frame.h as f64 * k).round() as u32)
         })
     });
-    let img = frame.pixels(scale, ctx, &|e| decode_error(&ext, e))?;
+    let mut img = frame.pixels(scale, ctx, &|e| decode_error(&ext, e))?;
+    // Windows' AVIF decoder drops the alpha plane, so ffmpeg reads it
+    if frame.container == GUID_ContainerFormatHeif
+        && bytes.windows(AVIF_ALPHA.len()).any(|w| w == AVIF_ALPHA)
+        && !img.has_alpha()
+        && let Some(a) = write::avif_alpha(&bytes, frame.w, frame.h, ctx)
+    {
+        let a = if (img.w, img.h) == (frame.w, frame.h) {
+            a
+        } else {
+            let raw = wic::Raw { fmt: GUID_WICPixelFormat8bppGray, w: frame.w, h: frame.h, stride: frame.w, data: &a };
+            wic::scale(&raw, 1, img.w, img.h)?
+        };
+        for (p, a) in img.px.chunks_exact_mut(4).zip(a) {
+            p[3] = a;
+        }
+    }
     Ok(Src { img, ext, bytes, frame: Some(frame) })
 }
 

@@ -74,10 +74,10 @@ fn webp_and_avif_keep_transparency() {
     let src = write_png(&d.join("sticker.png"), 65, 33, |x, _| if x < 32 { [0, 200, 0, 255] } else { [0, 0, 0, 0] });
     for to in [Format::Webp, Format::Avif] {
         let out = convert(&src, to).unwrap();
-        if to == Format::Avif {
-            // Windows' AVIF decoder ignores the alpha plane, so check the file carries one
-            let b = std::fs::read(&out).unwrap();
-            assert!(b.windows(4).any(|w| w == b"auxl") && b.windows(4).any(|w| w == b"auxC"), "AVIF has an alpha item");
+        if to == Format::Avif && image::dimensions(&out).is_ok() {
+            // Windows' own AVIF decoder drops the alpha plane; ShiftDrop reads it back anyway
+            let back = decode(&convert(&out, Format::Png).unwrap()).unwrap();
+            assert!(back.at(10, 10)[3] > 240 && back.at(55, 10)[3] < 15, "transparency survives AVIF and back");
         }
         let Some(img) = decode(&out) else {
             eprintln!("skipped reading {to:?} back: no decoder on this PC");

@@ -240,6 +240,22 @@ pub fn modern(img: &Img, kind: Modern, quality: u8, ctx: Option<&Ctx>) -> OpResu
     Ok(std::fs::read(&out)?)
 }
 
+/// The alpha plane of an AVIF as one byte per pixel, read by ffmpeg because Windows' AVIF
+/// decoder drops it. None when there's no ffmpeg or the plane isn't `w` x `h`.
+pub fn avif_alpha(bytes: &[u8], w: u32, h: u32, ctx: Option<&Ctx>) -> Option<Vec<u8>> {
+    let ff = deps::ffmpeg()?;
+    let work = Scratch::new().ok()?;
+    let input = work.path("in.avif");
+    std::fs::write(&input, bytes).ok()?;
+    let out = work.path("alpha.gray");
+    let mut args: Vec<OsString> = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i"].map(OsString::from).to_vec();
+    args.push(input.into());
+    args.extend(["-map", "0:v:1", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray"].map(OsString::from));
+    args.push(out.clone().into());
+    run(&ff, &args, ctx).ok()?;
+    std::fs::read(&out).ok().filter(|a| a.len() == w as usize * h as usize)
+}
+
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Runs a helper with no console window, killing it if the job is cancelled.
