@@ -640,6 +640,26 @@ fn an_empty_archive_is_reported_and_extracting_twice_numbers_the_folder() {
 }
 
 #[test]
+fn a_folder_flagged_read_only_like_downloads_still_gets_the_output_beside_the_archive() {
+    let d = scratch("readonlyflag");
+    let downloads = d.join("Downloads");
+    let z = downloads.join("photos.zip");
+    write(&z, b"");
+    zip_with(&z, &[("a.jpg", b"jpg")]);
+    let flag = |on: bool| {
+        let mut p = fs::metadata(&downloads).unwrap().permissions();
+        p.set_readonly(on);
+        fs::set_permissions(&downloads, p).unwrap();
+    };
+    flag(true);
+    let out = extract(&z);
+    let zipped = zip_files(&[downloads.join("photos").join("a.jpg")]);
+    flag(false);
+    assert_eq!(out.unwrap(), vec![downloads.join("photos")]);
+    assert_eq!(zipped.unwrap(), vec![downloads.join("photos").join("a.zip")]);
+}
+
+#[test]
 fn tools_other_than_extract_are_unsupported_for_archives() {
     let d = scratch("unsupported");
     let z = d.join("a.zip");

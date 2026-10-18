@@ -177,13 +177,20 @@ pub struct PendingDir {
 }
 
 impl PendingDir {
+    /// Falls back to `fallback_dir()` only when the folder refuses writes: Documents, Desktop and
+    /// Downloads carry the read-only attribute as a customisation flag but are writable.
     pub fn claim(want: &Path) -> io::Result<PendingDir> {
-        let want = match fs::metadata(dir_of(want)) {
-            Ok(m) if !m.permissions().readonly() => want.to_path_buf(),
-            _ => fallback_dir().join(want.file_name().unwrap_or_default()),
-        };
+        match Self::claim_at(want) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(19) => {
+                Self::claim_at(&fallback_dir().join(want.file_name().unwrap_or_default()))
+            }
+            r => r,
+        }
+    }
+
+    fn claim_at(want: &Path) -> io::Result<PendingDir> {
         for n in 1..10_000 {
-            let p = numbered_dir(&want, n);
+            let p = numbered_dir(want, n);
             match fs::create_dir_all(dir_of(&p)).and_then(|_| fs::create_dir(&p)) {
                 Ok(()) => return Ok(PendingDir { path: p, kept: false }),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
