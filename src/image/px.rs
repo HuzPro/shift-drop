@@ -155,7 +155,7 @@ impl Img {
             let a = p[3] as u32;
             if a != 255 {
                 for c in &mut p[..3] {
-                    *c = if a == 0 { 0 } else { ((*c as u32 * 255 + a / 2) / a).min(255) as u8 };
+                    *c = (*c as u32 * 255 + a / 2).checked_div(a).map_or(0, |v| v.min(255) as u8);
                 }
             }
         }
@@ -174,20 +174,16 @@ pub fn pixelate(img: &mut Img, x0: u32, y0: u32, w: u32, h: u32, block: u32) {
                 for x in bx..bx + bw {
                     let i = y as usize * s + x as usize * 4;
                     let a = img.px[i + 3] as u64;
-                    for c in 0..3 {
-                        sum[c] += img.px[i + c] as u64 * a;
+                    for (s, &v) in sum.iter_mut().zip(&img.px[i..i + 3]) {
+                        *s += v as u64 * a;
                     }
                     sum[3] += a;
                 }
             }
             let n = (bw * bh) as u64;
             let a = sum[3];
-            let avg = [
-                if a == 0 { 0 } else { (sum[0] / a) as u8 },
-                if a == 0 { 0 } else { (sum[1] / a) as u8 },
-                if a == 0 { 0 } else { (sum[2] / a) as u8 },
-                (a / n) as u8,
-            ];
+            let avg = [sum[0], sum[1], sum[2]].map(|s| s.checked_div(a).unwrap_or(0) as u8);
+            let avg = [avg[0], avg[1], avg[2], (a / n) as u8];
             for y in by..by + bh {
                 for x in bx..bx + bw {
                     let i = y as usize * s + x as usize * 4;
@@ -314,8 +310,13 @@ mod tests {
 
     #[test]
     fn colour_counting_stops_past_the_limit() {
-        let img = numbered(20, 20);
+        let mut img = numbered(20, 20);
+        for p in img.px.chunks_exact_mut(4) {
+            p[3] = 255;
+        }
         assert!(img.colours(256).is_none());
+        let invisible = numbered(20, 20);
+        assert_eq!(invisible.colours(256).unwrap(), [0], "fully transparent pixels count as one colour");
         let flat = Img::filled(50, 50, [1, 2, 3, 255]).unwrap();
         assert_eq!(flat.colours(256).unwrap().len(), 1);
     }

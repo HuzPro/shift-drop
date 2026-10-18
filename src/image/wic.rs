@@ -37,13 +37,8 @@ pub fn factory() -> WinResult<IWICImagingFactory> {
 }
 
 /// A PROPVARIANT that frees itself.
+#[derive(Default)]
 pub struct Pv(pub PROPVARIANT);
-
-impl Default for Pv {
-    fn default() -> Self {
-        Pv(PROPVARIANT::default())
-    }
-}
 
 impl Drop for Pv {
     fn drop(&mut self) {

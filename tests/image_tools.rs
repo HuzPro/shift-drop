@@ -71,7 +71,7 @@ fn half_size_by_percent_gives_about_half_the_bytes() {
 #[test]
 fn an_impossible_target_shrinks_the_picture_until_it_fits() {
     let d = scratch("shrink");
-    let src = write_png(&d.join("noise.png"), 800, 600, |x, y| [(x * 31 ^ y * 17) as u8, (x * y) as u8, (x + y * 3) as u8, 255]);
+    let src = write_png(&d.join("noise.png"), 800, 600, |x, y| [((x * 31) ^ (y * 17)) as u8, (x * y) as u8, (x + y * 3) as u8, 255]);
     let out = one(ToolId::Compress, &src, squeeze(Squeeze::TargetKb { kb: 4 }));
     assert!(size(&out) <= 4 * 1024);
     let img = decode(&out).unwrap();
@@ -278,7 +278,7 @@ fn solid_redaction_paints_only_inside_the_area() {
 }
 
 fn checker(x: u32, y: u32) -> [u8; 4] {
-    if (x + y) % 2 == 0 { [255, 255, 255, 255] } else { [0, 0, 0, 255] }
+    if (x + y).is_multiple_of(2) { [255, 255, 255, 255] } else { [0, 0, 0, 255] }
 }
 
 fn contrast(img: &Img, x0: u32, y0: u32, x1: u32, y1: u32) -> u32 {

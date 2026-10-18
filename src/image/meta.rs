@@ -462,7 +462,7 @@ fn blank_xmp_gps(b: &mut [u8]) -> bool {
 
 /// Removes GPS position from EXIF (JPEG, TIFF and TIFF-based RAW, PNG, WebP, HEIC, AVIF) and
 /// from XMP, editing the bytes in place so nothing else changes.
-pub fn strip_gps(b: &mut Vec<u8>) {
+pub fn strip_gps(b: &mut [u8]) {
     if b.starts_with(b"\x89PNG") {
         let mut i = 8;
         while i + 12 <= b.len() {

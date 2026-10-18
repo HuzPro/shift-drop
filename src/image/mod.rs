@@ -95,11 +95,15 @@ impl Out {
 
     /// The extension to write: the input's own spelling when the format is unchanged.
     fn ext_for(self, input_ext: &str) -> String {
-        if Out::same_as(input_ext) == self && !matches!(input_ext, "svg") && kind_of_ext(input_ext) == Kind::Image && !is_raw(input_ext) {
-            input_ext.to_string()
-        } else {
-            self.ext().to_string()
-        }
+        let same = match self {
+            Out::Jpg => matches!(input_ext, "jpg" | "jpeg" | "jpe" | "jfif"),
+            Out::Tiff => matches!(input_ext, "tif" | "tiff"),
+            Out::Heic => matches!(input_ext, "heic" | "heif" | "hif"),
+            Out::Bmp => matches!(input_ext, "bmp" | "dib"),
+            Out::Jxr => matches!(input_ext, "jxr" | "wdp"),
+            o => o.ext() == input_ext,
+        };
+        if same { input_ext.to_string() } else { self.ext().to_string() }
     }
 
     fn lossy(self) -> bool {
@@ -340,7 +344,9 @@ fn pdf_page(src: &Src, quality: u8) -> OpResult<PdfImage> {
     {
         let pf = f.pixel_format();
         if pf == GUID_WICPixelFormat24bppBGR || pf == GUID_WICPixelFormat8bppGray {
-            return Ok(PdfImage::Jpeg { data: src.bytes.clone(), w: f.w, h: f.h, gray: pf == GUID_WICPixelFormat8bppGray });
+            // up to the end marker: pictures phones tack on after it (previews, depth maps) stay out
+            let end = meta::jpeg_end(&src.bytes).unwrap_or(src.bytes.len());
+            return Ok(PdfImage::Jpeg { data: src.bytes[..end].to_vec(), w: f.w, h: f.h, gray: pf == GUID_WICPixelFormat8bppGray });
         }
     }
     PdfImage::from_img(&src.img, quality)
@@ -770,7 +776,9 @@ fn metadata(input: &Path, p: &tools::Metadata, ctx: &Ctx) -> OpResult<PathBuf> {
             None => {
                 let src = load_bytes(bytes, ext.clone(), None, Some(ctx))?;
                 let out = Out::same_as(&ext);
-                (encode(&src.img, out, 95, None, Some(ctx))?, out.ext_for(&ext))
+                // the colour profile isn't metadata: without it the colours would shift
+                let colour = src.frame.as_ref().map(|f| wic::Carry { meta: None, ..f.carry() });
+                (encode(&src.img, out, 95, colour.as_ref(), Some(ctx))?, out.ext_for(&ext))
             }
         };
         return save(&data, out_path(input, Some("No Metadata"), &out_ext));

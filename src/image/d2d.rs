@@ -307,7 +307,7 @@ fn path(f: &ID2D1Factory1, build: impl FnOnce(&ID2D1GeometrySink)) -> WinResult<
     let sink = unsafe { g.Open()? };
     build(&sink);
     unsafe { sink.Close()? };
-    Ok(g.cast()?)
+    g.cast()
 }
 
 fn text_layout(dw: &IDWriteFactory, text: &str, size: f32, bold: bool) -> WinResult<IDWriteTextLayout> {

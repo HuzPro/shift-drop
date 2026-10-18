@@ -112,7 +112,7 @@ fn heic_round_trips_when_this_pc_can_write_it() {
     let back = convert(&heic, Format::Png).unwrap();
     assert!(diff(&decode(&back).unwrap(), &decode(&src).unwrap()) < 12.0);
     assert!(image::read_metadata(&heic).unwrap().contains_key("GPS latitude"));
-    let out = with_ctx(|ctx| image::tool(ToolId::Metadata, &[heic.clone()], &Params::Metadata(Metadata { strip_location: true, ..Default::default() }), ctx)).unwrap().remove(0);
+    let out = with_ctx(|ctx| image::tool(ToolId::Metadata, std::slice::from_ref(&heic), &Params::Metadata(Metadata { strip_location: true, ..Default::default() }), ctx)).unwrap().remove(0);
     assert!(!image::read_metadata(&out).unwrap().contains_key("GPS latitude"));
     assert!(decode(&out).is_some(), "still a valid HEIC");
 }
