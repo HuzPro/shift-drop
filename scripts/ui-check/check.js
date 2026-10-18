@@ -269,10 +269,16 @@ const scenarios = [
   S('redact_pdf', 'Pdf', ['report.pdf'], { valid: false }),
   S('redact_pdf', 'Pdf', ['report.pdf'], { name: 'redact_pdf search', valid: true, act: async (a) => { const i = a.$('#panel input[type=text]'); a.input(i, 'secret'); a.button('Find'); await a.tick(60); }, expect: (p) => p.areas.length === 3 && p.areas.every((x) => x[1].w > 0) }),
   // helpers failing must leave a friendly empty state, not a crash
-  ...['compress_image', 'edit_image', 'annotate_image', 'redact_image', 'crop_image'].map((k) => S(k, 'Image', ['x.jpg'], { name: `${k} with no back-end`, fail: ['*'], broken: true })),
-  ...['trim_media', 'crop_video', 'speed', 'snapshot', 'split_video', 'redact_video', 'compress_media'].map((k) => S(k, 'Video', ['x.mp4'], { name: `${k} with no back-end`, fail: ['*'], broken: true })),
-  ...['bleep', 'visualize', 'channels', 'normalize'].map((k) => S(k, 'Audio', ['x.mp3'], { name: `${k} with no back-end`, fail: ['*'], broken: k === 'bleep' })),
-  ...['compress_pdf', 'organize', 'redact_pdf', 'merge'].map((k) => S(k, 'Pdf', k === 'merge' ? ['a.pdf', 'b.pdf'] : ['x.pdf'], { name: `${k} with no back-end`, fail: ['*'], broken: k !== 'merge' && k !== 'compress_pdf' })),
+  ...['edit_image', 'annotate_image', 'redact_image', 'crop_image'].map((k) => S(k, 'Image', ['x.jpg'], { name: `${k} with no back-end`, fail: ['*'], broken: true })),
+  ...['trim_media', 'crop_video', 'speed', 'snapshot', 'split_video', 'redact_video'].map((k) => S(k, 'Video', ['x.mp4'], { name: `${k} with no back-end`, fail: ['*'], broken: true })),
+  ...['organize', 'redact_pdf'].map((k) => S(k, 'Pdf', ['x.pdf'], { name: `${k} with no back-end`, fail: ['*'], broken: true })),
+  S('bleep', 'Audio', ['x.mp3'], { name: 'bleep with no back-end', fail: ['*'], broken: true }),
+  S('compress_image', 'Image', ['x.jpg'], { name: 'compress_image with no back-end', fail: ['*'], degraded: true, valid: true }),
+  S('compress_media', 'Video', ['x.mp4'], { name: 'compress_media with no back-end', fail: ['*'], degraded: true, valid: true }),
+  S('compress_pdf', 'Pdf', ['x.pdf'], { name: 'compress_pdf with no back-end', fail: ['*'], degraded: true, valid: true }),
+  S('metadata', 'Image', ['x.jpg'], { name: 'metadata with no back-end', fail: ['*'], degraded: true, valid: false }),
+  ...['visualize', 'channels', 'normalize'].map((k) => S(k, 'Audio', ['x.mp3'], { name: `${k} with no back-end`, fail: ['*'] })),
+  S('merge', 'Pdf', ['a.pdf', 'b.pdf'], { name: 'merge with no back-end', fail: ['*'], valid: true }),
   S('trim_media', 'Video', ['clip.mp4'], { name: 'trim_media without frames', fail: ['media_frame', 'media_playable'], valid: false }),
   S('collage', 'Image', ['a.jpg', 'b.jpg'], { name: 'collage with no previews', fail: ['image_preview'], valid: true }),
   S('join', 'Video', ['a.mp4', 'b.mp4'], { name: 'join with no probe', fail: ['media_probe', 'media_frame'], valid: true }),
@@ -282,6 +288,11 @@ const scenarios = [
   const only = process.argv[2];
   const out = [];
   let bad = 0;
+  for (const dir of [UI, path.join(UI, 'tools')]) {
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+      try { new vm.Script(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f }); } catch (e) { bad++; console.log(`FAIL syntax ${f}: ${e.message}`); }
+    }
+  }
   for (const sc of scenarios) {
     if (only && !sc.name.startsWith(only)) continue;
     const env = boot(sc);
@@ -306,6 +317,7 @@ const scenarios = [
         if (!a.$('#apply').disabled) problems.push('Save copy should be disabled');
       } else if (!mounted) problems.push(`editor didn't mount: ${status}`);
       else {
+        if (sc.degraded && !a.$('#stage .empty')) problems.push('no empty state in the stage');
         if (sc.act) await sc.act(a);
         await tick(30);
         const valid = a.eval('current.valid ? current.valid() : true');
@@ -323,6 +335,7 @@ const scenarios = [
           if (!ap) problems.push('Save copy sent nothing');
           else if (JSON.stringify(ap.params) !== JSON.stringify(p)) problems.push('applied params differ from params()');
         }
+        if (process.env.SHOW) console.log(JSON.stringify(p));
         out.push({ name: sc.name, params: p });
       }
       // Escape closes; mounted editors must not throw on resize/theme
