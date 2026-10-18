@@ -117,6 +117,132 @@ fn heic_round_trips_when_this_pc_can_write_it() {
     assert!(decode(&out).is_some(), "still a valid HEIC");
 }
 
+/// Child boxes of an ISO-BMFF box body: (type, start, end).
+fn boxes(b: &[u8], from: usize, to: usize) -> Vec<([u8; 4], usize, usize)> {
+    let mut v = vec![];
+    let mut i = from;
+    while i + 8 <= to {
+        let size = u32::from_be_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+        let size = if size == 0 { to - i } else { size };
+        v.push((b[i + 4..i + 8].try_into().unwrap(), i, i + size));
+        i += size;
+    }
+    v
+}
+
+fn find(list: &[([u8; 4], usize, usize)], kind: &[u8; 4]) -> (usize, usize) {
+    list.iter().find(|(k, ..)| k == kind).map(|(_, s, e)| (*s, *e)).unwrap()
+}
+
+fn grow(b: &mut [u8], at: usize, by: usize) {
+    let size = u32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as usize + by;
+    b[at..at + 4].copy_from_slice(&(size as u32).to_be_bytes());
+}
+
+fn read_n(b: &[u8], at: usize, n: usize) -> u64 {
+    b[at..at + n].iter().fold(0, |a, &x| a << 8 | x as u64)
+}
+
+fn write_n(b: &mut [u8], at: usize, n: usize, v: u64) {
+    for k in 0..n {
+        b[at + k] = (v >> (8 * (n - 1 - k))) as u8;
+    }
+}
+
+/// Adds an `irot` (rotate 90° clockwise to view, like EXIF orientation 6) to a HEIC's primary
+/// image, the way phones store portrait photos.
+fn rotate_heic(b: &[u8]) -> Vec<u8> {
+    let mut b = b.to_vec();
+    let top = boxes(&b, 0, b.len());
+    let (meta, meta_end) = find(&top, b"meta");
+    let kids = boxes(&b, meta + 12, meta_end);
+    let (pitm, _) = find(&kids, b"pitm");
+    let primary = read_n(&b, pitm + 12, 2);
+    let (iprp, iprp_end) = find(&kids, b"iprp");
+    let props = boxes(&b, iprp + 8, iprp_end);
+    let (ipco, ipco_end) = find(&props, b"ipco");
+    let (ipma, _) = find(&props, b"ipma");
+    let index = boxes(&b, ipco + 8, ipco_end).len() as u64 + 1;
+    let (version, flags) = (b[ipma + 8], b[ipma + 11]);
+    let wide = flags & 1 == 1;
+    let id_len = if version < 1 { 2 } else { 4 };
+    let mut at = ipma + 16;
+    let mut insert_at = 0;
+    for _ in 0..read_n(&b, ipma + 12, 4) {
+        let id = read_n(&b, at, id_len);
+        let count = b[at + id_len] as usize;
+        let next = at + id_len + 1 + count * if wide { 2 } else { 1 };
+        if id == primary {
+            b[at + id_len] += 1;
+            insert_at = next;
+        }
+        at = next;
+    }
+    let assoc: Vec<u8> = if wide { (0x8000 | index as u16).to_be_bytes().to_vec() } else { vec![0x80 | index as u8] };
+    let irot = [0, 0, 0, 9, b'i', b'r', b'o', b't', 3];
+    let added = irot.len() + assoc.len();
+    // item data sits after the meta box, so every file offset in iloc moves by `added`
+    let (iloc, _) = find(&kids, b"iloc");
+    let v = b[iloc + 8];
+    let (off_size, len_size, base_size) = ((b[iloc + 12] >> 4) as usize, (b[iloc + 12] & 15) as usize, (b[iloc + 13] >> 4) as usize);
+    let index_size = if v == 1 || v == 2 { (b[iloc + 13] & 15) as usize } else { 0 };
+    let (count_len, item_len) = if v < 2 { (2, 2) } else { (4, 4) };
+    let mut at = iloc + 14;
+    let items = read_n(&b, at, count_len);
+    at += count_len;
+    for _ in 0..items {
+        at += item_len;
+        let method = if v == 1 || v == 2 { let m = read_n(&b, at, 2) & 15; at += 2; m } else { 0 };
+        at += 2;
+        let base_at = at;
+        at += base_size;
+        let extents = read_n(&b, at, 2);
+        at += 2;
+        for _ in 0..extents {
+            at += index_size;
+            if method == 0 && base_size == 0 {
+                let o = read_n(&b, at, off_size);
+                write_n(&mut b, at, off_size, o + added as u64);
+            }
+            at += off_size + len_size;
+        }
+        if method == 0 && base_size > 0 {
+            let o = read_n(&b, base_at, base_size);
+            write_n(&mut b, base_at, base_size, o + added as u64);
+        }
+    }
+    grow(&mut b, meta, added);
+    grow(&mut b, iprp, added);
+    grow(&mut b, ipco, irot.len());
+    grow(&mut b, ipma, assoc.len());
+    let mut out = b[..ipco_end].to_vec();
+    out.extend(irot);
+    out.extend(&b[ipco_end..insert_at]);
+    out.extend(assoc);
+    out.extend(&b[insert_at..]);
+    out
+}
+
+#[test]
+fn a_heic_stored_sideways_comes_out_upright() {
+    if !image::heic_encoder_available() {
+        eprintln!("skipped: no HEIF encoder on this PC");
+        return;
+    }
+    let d = scratch("heic-rotated");
+    let png = write_png(&d.join("side.png"), 40, 20, |x, _| if x < 20 { [255, 0, 0, 255] } else { [0, 0, 255, 255] });
+    let heic = convert(&png, Format::Heic).unwrap();
+    let rotated = d.join("portrait.heic");
+    std::fs::write(&rotated, rotate_heic(&std::fs::read(&heic).unwrap())).unwrap();
+    let stored = decode(&rotated).unwrap();
+    eprintln!("WIC hands out the HEIC as {}x{} before ShiftDrop turns it", stored.w, stored.h);
+    assert_eq!(image::dimensions(&rotated).unwrap(), (20, 40));
+    let img = decode(&convert(&rotated, Format::Png).unwrap()).unwrap();
+    assert_eq!((img.w, img.h), (20, 40));
+    let [b, _, r, _] = img.at(10, 5);
+    assert!(r > 200 && b < 80, "red, the stored left half, is now on top");
+}
+
 #[test]
 fn a_cut_out_keeps_the_subject_and_clears_the_background_for_each_file() {
     if !image::cutout_available() {

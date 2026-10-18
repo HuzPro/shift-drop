@@ -117,7 +117,8 @@ pub fn open(bytes: &[u8]) -> WinResult<Frame> {
 
 fn orientation(frame: &IWICBitmapFrameDecode, container: &GUID) -> u16 {
     let v = if *container == GUID_ContainerFormatHeif {
-        // HEIF decoders hand out unrotated pixels plus the irot/imir result as WICHeifOrientation
+        // the HEIF decoder applies irot/imir itself (tested) and reports any turn still owed in
+        // WICHeifOrientation; the EXIF orientation inside a HEIC is only informational
         heif_orientation(frame)
     } else {
         unsafe { frame.GetMetadataQueryReader() }.ok().and_then(|q| {
