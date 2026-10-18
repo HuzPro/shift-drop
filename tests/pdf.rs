@@ -19,7 +19,7 @@ fn with<T>(f: impl FnOnce(&Pdfium) -> T) -> T {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("shiftdrop-tests").join(format!("pdf-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join("shiftdrop-tests").join(format!("pdf-{name}"));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -223,12 +223,13 @@ fn encrypted(path: &Path, user_password: &str) {
     doc.save(path).unwrap();
 }
 
+/// Pixels of black ink (not white paper, not a coloured redaction box) inside `r`.
 fn dark_inside(png: &Path, r: Rect, scale: f64) -> usize {
-    let img = image::open(png).unwrap().to_luma8();
+    let img = image::open(png).unwrap().to_rgb8();
     let mut n = 0;
     for y in (r.y * scale) as u32..((r.y + r.h) * scale) as u32 {
         for x in (r.x * scale) as u32..((r.x + r.w) * scale) as u32 {
-            if x < img.width() && y < img.height() && img.get_pixel(x, y).0[0] < 128 {
+            if x < img.width() && y < img.height() && img.get_pixel(x, y).0.iter().all(|c| *c < 128) {
                 n += 1;
             }
         }
@@ -378,7 +379,7 @@ fn markdown_has_paragraphs_and_page_breaks() {
         &input,
         &[
             pg(&["This first line is quite long and keeps going", "and continues the same paragraph here.", "Short end.", "", "# not a heading"]),
-            pg(&["• first item", "• second item"]),
+            pg(&["• first item", "• second item", "", "3. Third point stays text"]),
         ],
     );
     let md = fs::read_to_string(&convert(&input, Format::Md, 72).unwrap()[0]).unwrap();
@@ -386,6 +387,7 @@ fn markdown_has_paragraphs_and_page_breaks() {
     assert!(md.contains("\n---\n"), "{md}");
     assert!(md.contains("- first item") && md.contains("- second item"), "{md}");
     assert!(md.contains("\\# not a heading"), "{md}");
+    assert!(md.contains("3\\. Third point stays text"), "{md}");
 }
 
 #[test]
@@ -806,6 +808,11 @@ fn redact_burns_matched_words_and_areas_into_an_image() {
     assert_eq!(px.get_pixel(50, 30).0, [255, 0, 0], "box painted opaque in the chosen colour");
     let raw = fs::read(&out[0]).unwrap();
     assert!(!raw.windows(6).any(|w| w.eq_ignore_ascii_case(b"secret")));
+    let (_, word) = pdf::find_text(&input, "secret").unwrap()[0];
+    let taller = Rect { y: word.y - 2.0, h: word.h + 4.0, ..word };
+    let page1 = pdf::render_page(&out[0], 0, 1684).unwrap();
+    assert_eq!(dark_inside(&page1, taller, 2.0), 0, "no glyph edges peek out of the box");
+    assert!(dark_inside(&page1, Rect { x: 40.0, y: 70.0, w: 200.0, h: 30.0 }, 2.0) > 50, "the next line is still visible");
 }
 
 #[test]

@@ -479,10 +479,13 @@ fn markdown(pages: &[String]) -> String {
                 flush(&mut para, &mut out);
                 para.push_str("- ");
                 para.push_str(item.trim_start());
+            } else if !para.is_empty() {
+                para.push(' ');
+                para.push_str(t);
+            } else if let Some((n, rest)) = t.split_once(". ").filter(|(n, _)| n.parse::<u32>().is_ok()) {
+                para.push_str(&format!("{n}\\. {rest}"));
             } else {
-                if !para.is_empty() {
-                    para.push(' ');
-                } else if t.starts_with(['#', '>', '-', '*', '+', '|']) || t.split_once(". ").is_some_and(|(n, _)| n.parse::<u32>().is_ok()) {
+                if t.starts_with(['#', '>', '-', '*', '+', '|']) {
                     para.push('\\');
                 }
                 para.push_str(t);
@@ -613,20 +616,21 @@ fn structure(doc: &PdfDocument, bytes: &[u8]) -> OpResult<lopdf::Document> {
     lopdf::Document::load_mem(&fixed).ok().filter(|d| d.get_pages().len() == n).ok_or_else(|| bad(DAMAGED))
 }
 
-/// Writes a lopdf document to `want`, refusing to keep it unless PDFium can open it again.
-fn save_checked(lib: &Pdfium, mut doc: lopdf::Document, want: PathBuf, modern: bool) -> OpResult<PathBuf> {
-    let pages = doc.get_pages().len();
+/// Writes a rewritten PDF to `want`, refusing to keep it unless PDFium opens it with `pages` pages.
+fn commit_checked(lib: &Pdfium, bytes: &[u8], pages: usize, want: PathBuf) -> OpResult<PathBuf> {
     let pending = Pending::new(want)?;
-    {
-        let mut f = BufWriter::new(File::create(pending.tmp())?);
-        if modern { doc.save_modern(&mut f)? } else { doc.save_to(&mut f)? }
-        f.flush()?;
-    }
+    fs::write(pending.tmp(), bytes)?;
     let ok = lib.load_pdf_from_file(pending.tmp(), None).is_ok_and(|d| d.pages().len() as usize == pages);
     if !ok {
         return Err(OpError::Failed("The new PDF came out damaged, so nothing was saved.".into()));
     }
     Ok(pending.commit()?)
+}
+
+fn save_checked(lib: &Pdfium, mut doc: lopdf::Document, want: PathBuf) -> OpResult<PathBuf> {
+    let mut buf = vec![];
+    doc.save_to(&mut buf)?;
+    commit_checked(lib, &buf, doc.get_pages().len(), want)
 }
 
 fn metadata(lib: &Pdfium, input: &Path, m: &tools::Metadata, ctx: &Ctx) -> OpResult<Outputs> {
@@ -684,7 +688,7 @@ fn metadata(lib: &Pdfium, input: &Path, m: &tools::Metadata, ctx: &Ctx) -> OpRes
         "Edited"
     };
     doc.prune_objects();
-    Ok(vec![save_checked(lib, doc, suffixed(input, suffix, "pdf"), false)?])
+    Ok(vec![save_checked(lib, doc, suffixed(input, suffix, "pdf"))?])
 }
 
 const LADDER: [(f64, u8); 4] = [(200.0, 85), (150.0, 70), (100.0, 50), (72.0, 40)];
@@ -717,8 +721,7 @@ fn compress(lib: &Pdfium, input: &Path, c: &tools::Compress, ctx: &Ctx) -> OpRes
     if best.len() as f64 > size as f64 * 0.98 {
         return Err(bad("This PDF is already as small as it gets."));
     }
-    let doc = lopdf::Document::load_mem(&best).map_err(|_| OpError::Failed("The new PDF came out damaged, so nothing was saved.".into()))?;
-    Ok(vec![save_checked(lib, doc, suffixed(input, "Compressed", "pdf"), true)?])
+    Ok(vec![commit_checked(lib, &best, base.get_pages().len(), suffixed(input, "Compressed", "pdf"))?])
 }
 
 type Matrix = [f64; 6];
@@ -968,7 +971,7 @@ fn redact(lib: &Pdfium, input: &Path, r: &tools::RedactPdf, ctx: &Ctx) -> OpResu
     }
     doc.prune_objects();
     ctx.check()?;
-    let out = save_checked(lib, doc, suffixed(input, "Redacted", "pdf"), false)?;
+    let out = save_checked(lib, doc, suffixed(input, "Redacted", "pdf"))?;
     ctx.progress.set(1.0);
     Ok(vec![out])
 }

@@ -17,7 +17,7 @@ const LOCKED: &str = "This archive is password-protected.";
 const DAMAGED: &str = "This file looks damaged or isn't really an archive.";
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("shiftdrop-tests").join(format!("archive-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join("shiftdrop-tests").join(format!("archive-{name}"));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -543,11 +543,7 @@ fn repacking_converts_between_zip_tar_tar_gz_and_7z() {
     sevenz_rust2::compress_to_path(&src, &seven).unwrap();
     let from7 = convert(&seven, Format::Zip).unwrap().remove(0);
     assert_eq!(from7, d.join("unicode 七.zip"));
-    let mut seven_tree = tree(&extract(&from7).unwrap()[0]);
-    seven_tree.retain(|(n, _)| n != "empty folder/");
-    let mut src_tree = want.clone();
-    src_tree.retain(|(n, _)| n != "empty folder/");
-    assert_eq!(seven_tree, src_tree);
+    assert_eq!(tree(&extract(&from7).unwrap()[0]), want);
     assert_eq!(bad_input(convert(&zip, Format::Zip)), "This is already a ZIP file.");
     assert!(names(&d).iter().all(|n| !n.starts_with('~')), "{:?}", names(&d));
 }
