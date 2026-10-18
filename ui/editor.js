@@ -90,7 +90,7 @@ const ui = {
     return { get: () => value, set, el: f };
   },
   toggle(label, checked) {
-    const f = ui.field('', `<div class="row"><span class="grow">${label}</span><label class="switch"><input type="checkbox" ${checked ? 'checked' : ''}><span></span></label></div>`);
+    const f = ui.field('', `<label class="row toggle"><span class="grow">${label}</span><span class="switch"><input type="checkbox" ${checked ? 'checked' : ''}><span></span></span></label>`);
     return $('input', f);
   },
   number(label, value, { min = 0, max = 1e9, step = 1, unit = '' } = {}) {

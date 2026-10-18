@@ -13,6 +13,7 @@ header #subtitle { display: block; font-size: 12.5px; white-space: nowrap; overf
 #panel .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 #panel .field > label { font-weight: 600; font-size: 12.5px; color: var(--dim); display: flex; justify-content: space-between; gap: 8px; }
 #panel .field > label output { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+#panel .field > label.toggle { font: 400 13.5px/1.35 "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--text); align-items: center; justify-content: flex-start; cursor: pointer; }
 #panel .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #panel .pair input { width: 100%; min-width: 0; }
 #panel .wrap { display: flex; flex-wrap: wrap; gap: 6px; }

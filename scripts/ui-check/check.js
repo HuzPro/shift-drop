@@ -269,6 +269,74 @@ const scenarios = [
   S('organize', 'Pdf', ['report.pdf'], { name: 'organize rotate', valid: true, act: async (a) => { a.key('a', { ctrlKey: true }); a.key('r'); await a.tick(30); }, expect: (p) => p.pages.length === 7 && p.pages.every((x) => x.rotate === 90) }),
   S('redact_pdf', 'Pdf', ['report.pdf'], { valid: false }),
   S('redact_pdf', 'Pdf', ['report.pdf'], { name: 'redact_pdf search', valid: true, act: async (a) => { const i = a.$('#panel input[type=text]'); a.input(i, 'secret'); a.button('Find'); await a.tick(60); }, expect: (p) => p.areas.length === 3 && p.areas.every((x) => x[1].w > 0) }),
+  S('metadata', 'Image', ['photo.jpg'], {
+    name: 'metadata edits a title in unicode and clears the artist', valid: true,
+    act: async (a) => { const [title, artist] = a.$$('#panel input[type=text]'); a.input(title, '  Résumé ✓ 写真 — 2  '); title.dispatchEvent(new (a.eval('Event'))('blur')); a.input(artist, ''); await a.tick(20); },
+    expect: (p) => p.set.ImageDescription === 'Résumé ✓ 写真 — 2' && p.set.Artist === '' && Object.keys(p.set).length === 2,
+  }),
+  S('metadata', 'Image', ['photo.jpg'], {
+    name: 'metadata rejects a badly written date', valid: false,
+    act: async (a) => { const i = a.$$('#panel input[type=text]')[4]; a.input(i, '1st May 2024'); await a.tick(20); },
+  }),
+  S('compress_image', 'Image', ['photo.jpg'], {
+    name: 'compress_image refuses a tiny custom side', valid: false,
+    act: async (a) => { a.button('Custom'); a.input(a.$('#panel input[min="16"]'), '8'); await a.tick(20); },
+  }),
+  S('compress_image', 'Image', ['photo.jpg'], {
+    name: 'compress_image custom side and webp', valid: true,
+    act: async (a) => { a.button('Custom'); a.input(a.$('#panel input[min="16"]'), '1000'); a.button('WEBP'); await a.tick(20); },
+    expect: (p) => p.max_side === 1000 && p.format === 'Webp',
+  }),
+  S('redact_video', 'Video', ['clip.mp4'], {
+    name: 'redact_video draws a box from the playhead', valid: true,
+    act: async (a) => { a.key('ArrowRight', { shiftKey: true }); a.drag(a.$('#stage .overlay'), [[100, 100], [200, 180], [260, 220]]); await a.tick(20); },
+    expect: (p) => p.areas.length === 1 && p.areas[0].start === 1 && p.areas[0].end === null && p.areas[0].rect.w > 0,
+  }),
+  S('bleep', 'Audio', ['song.mp3'], {
+    name: 'bleep marks two words and merges overlaps', valid: true,
+    act: async (a) => { const tl = a.$('#stage .timeline'); a.drag(tl, [[100, 20], [140, 20]]); a.drag(tl, [[130, 20], [170, 20]]); a.drag(tl, [[500, 20], [520, 20]]); a.button('Silence'); await a.tick(20); },
+    expect: (p) => p.silence && p.ranges.length === 2 && p.ranges[0][0] < p.ranges[0][1] && p.ranges[0][1] < p.ranges[1][0],
+  }),
+  S('split_video', 'Video', ['clip.mp4'], {
+    name: 'split_video adds points by clicking the timeline', valid: true,
+    act: async (a) => { const tl = a.$('#stage .timeline'); a.drag(tl, [[200, 20]]); a.drag(tl, [[600, 20]]); a.drag(tl, [[601, 20]]); await a.tick(20); },
+    expect: (p) => p.mode === 'at' && p.points.length === 2 && p.points[0] < p.points[1],
+  }),
+  S('trim_media', 'Video', ['clip.mp4'], {
+    name: 'trim_media takes typed timecodes', valid: true,
+    act: async (a) => { const [s, e] = a.$$('#panel input.tcbox'); a.input(s, '0:05.5'); s.dispatchEvent(new (a.eval('Event'))('blur')); a.input(e, '1:10'); e.dispatchEvent(new (a.eval('Event'))('blur')); await a.tick(20); },
+    expect: (p) => p.start === 5.5 && p.end === 70,
+  }),
+  S('join', 'Video', ['a.mp4', 'b.mp4', 'c.mov'], {
+    name: 'join reorders with Alt+Down', valid: true,
+    act: async (a) => { await a.tick(60); const li = a.$('#stage .li'); li.focus(); a.key('ArrowDown', { altKey: true }); await a.tick(20); },
+    expect: (p) => p.order[0].endsWith('b.mp4') && p.order[1].endsWith('a.mp4'),
+  }),
+  S('collage', 'Image', ['a.jpg', 'b.jpg', 'c.jpg'], {
+    name: 'collage leaves one image out and goes featured', valid: true,
+    act: async (a) => { a.$('#panel .list .li button').click(); a.button('Featured'); await a.tick(20); },
+    expect: (p) => p.order.length === 2 && p.layout === 'Featured',
+  }),
+  S('speed', 'Video', ['clip.mp4'], {
+    name: 'speed preset stays exact', valid: true,
+    act: async (a) => { a.button('3×'); await a.tick(20); },
+    expect: (p) => p.factor === 3,
+  }),
+  S('channels', 'Audio', ['song.mp3'], {
+    name: 'channels boosts the right side', valid: true,
+    act: async (a) => { a.input(a.$$('#panel input[type=range]')[1], '-6.5'); await a.tick(20); },
+    expect: (p) => p.right_db === -6.5 && p.left_db === 0 && !p.mono,
+  }),
+  S('normalize', 'Audio', ['song.mp3'], {
+    name: 'normalize picks broadcast', valid: true,
+    act: async (a) => { [...a.$$('#panel .opts button')][2].click(); await a.tick(20); },
+    expect: (p) => p.target === -23,
+  }),
+  S('organize', 'Pdf', ['report.pdf'], {
+    name: 'organize duplicates and deletes', valid: true,
+    act: async (a) => { a.$$('#stage .tile')[2].click(); a.key('d', { ctrlKey: true }); a.$$('#stage .tile')[0].click(); a.key('Delete'); await a.tick(20); },
+    expect: (p) => p.pages.length === 7 && p.pages[0].page === 1 && p.pages[2].page === 2 && p.pages[1].page === 2,
+  }),
   // helpers failing must leave a friendly empty state, not a crash
   ...['edit_image', 'annotate_image', 'redact_image', 'crop_image'].map((k) => S(k, 'Image', ['x.jpg'], { name: `${k} with no back-end`, fail: ['*'], broken: true })),
   ...['trim_media', 'crop_video', 'speed', 'snapshot', 'split_video', 'redact_video'].map((k) => S(k, 'Video', ['x.mp4'], { name: `${k} with no back-end`, fail: ['*'], broken: true })),

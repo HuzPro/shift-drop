@@ -836,6 +836,211 @@
   }
  },
  {
+  "name": "metadata edits a title in unicode and clears the artist",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {
+    "ImageDescription": "Résumé ✓ 写真 — 2",
+    "Artist": ""
+   }
+  }
+ },
+ {
+  "name": "metadata rejects a badly written date",
+  "params": {
+   "tool": "metadata",
+   "strip_all": false,
+   "strip_location": false,
+   "set": {
+    "DateTimeOriginal": "1st May 2024"
+   }
+  }
+ },
+ {
+  "name": "compress_image refuses a tiny custom side",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": null,
+   "format": null
+  }
+ },
+ {
+  "name": "compress_image custom side and webp",
+  "params": {
+   "tool": "compress",
+   "squeeze": {
+    "mode": "level",
+    "level": "Strong"
+   },
+   "max_side": 1000,
+   "format": "Webp"
+  }
+ },
+ {
+  "name": "redact_video draws a box from the playhead",
+  "params": {
+   "tool": "redact_video",
+   "areas": [
+    {
+     "rect": {
+      "x": 247,
+      "y": 247,
+      "w": 396,
+      "h": 297
+     },
+     "start": 1,
+     "end": null
+    }
+   ],
+   "cover": {
+    "kind": "blur"
+   },
+   "color": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "bleep marks two words and merges overlaps",
+  "params": {
+   "tool": "bleep",
+   "ranges": [
+    [
+     26.825,
+     45.603
+    ],
+    [
+     134.125,
+     139.49
+    ]
+   ],
+   "silence": true
+  }
+ },
+ {
+  "name": "split_video adds points by clicking the timeline",
+  "params": {
+   "tool": "split",
+   "mode": "at",
+   "points": [
+    20.85,
+    62.55
+   ]
+  }
+ },
+ {
+  "name": "trim_media takes typed timecodes",
+  "params": {
+   "tool": "trim",
+   "start": 5.5,
+   "end": 70,
+   "trim_silence": false
+  }
+ },
+ {
+  "name": "join reorders with Alt+Down",
+  "params": {
+   "tool": "join",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\b.mp4",
+    "D:\\Media\\Ünïcode folder\\a.mp4",
+    "D:\\Media\\Ünïcode folder\\c.mov"
+   ]
+  }
+ },
+ {
+  "name": "collage leaves one image out and goes featured",
+  "params": {
+   "tool": "collage",
+   "order": [
+    "D:\\Media\\Ünïcode folder\\b.jpg",
+    "D:\\Media\\Ünïcode folder\\c.jpg"
+   ],
+   "layout": "Featured",
+   "width": 0,
+   "spacing": 16,
+   "radius": 12,
+   "background": {
+    "r": 255,
+    "g": 255,
+    "b": 255,
+    "a": 255
+   }
+  }
+ },
+ {
+  "name": "speed preset stays exact",
+  "params": {
+   "tool": "speed",
+   "factor": 3,
+   "keep_pitch": true
+  }
+ },
+ {
+  "name": "channels boosts the right side",
+  "params": {
+   "tool": "channels",
+   "mono": false,
+   "left_db": 0,
+   "right_db": -6.5,
+   "swap": false
+  }
+ },
+ {
+  "name": "normalize picks broadcast",
+  "params": {
+   "tool": "normalize",
+   "target": -23,
+   "true_peak": -1,
+   "range": 11
+  }
+ },
+ {
+  "name": "organize duplicates and deletes",
+  "params": {
+   "tool": "organize",
+   "pages": [
+    {
+     "page": 1,
+     "rotate": 0
+    },
+    {
+     "page": 2,
+     "rotate": 0
+    },
+    {
+     "page": 2,
+     "rotate": 0
+    },
+    {
+     "page": 3,
+     "rotate": 0
+    },
+    {
+     "page": 4,
+     "rotate": 0
+    },
+    {
+     "page": 5,
+     "rotate": 0
+    },
+    {
+     "page": 6,
+     "rotate": 0
+    }
+   ]
+  }
+ },
+ {
   "name": "compress_image with no back-end",
   "params": {
    "tool": "compress",
