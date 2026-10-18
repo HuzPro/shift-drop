@@ -73,6 +73,7 @@ Editors.redact_pdf = {
     function badges() {
       side.querySelectorAll('.pg').forEach((t) => { const n = boxes[+t.dataset.p].length; $('i', t).textContent = n || ''; });
       const total = boxes.reduce((a, b) => a + b.length, 0), pagesWith = boxes.filter((b) => b.length).length;
+      chipsPaint();
       sum.textContent = total ? `${total} ${total === 1 ? 'area' : 'areas'} on ${pagesWith} ${pagesWith === 1 ? 'page' : 'pages'} will be blacked out.` : '';
       clear.hidden = !total;
     }
@@ -94,6 +95,8 @@ Editors.redact_pdf = {
       return w > 0 && h > 0 ? w * h / Math.min(a.w * a.h, b.w * b.h) : 0;
     };
     function chipsPaint() {
+      for (const t of terms) t.n = boxes.reduce((a, list) => a + list.filter((b) => b.term === t.text).length, 0);
+      for (let i = terms.length - 1; i >= 0; i--) if (!terms[i].n) terms.splice(i, 1);
       chips.replaceChildren(...terms.map((t) => {
         const c = ui.el('span', 'chip', '<b></b><span></span><button class="icon" title="Uncover these">&#xE711;</button>');
         $('b', c).textContent = t.text;
@@ -125,8 +128,7 @@ Editors.redact_pdf = {
           const b = { x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2, term: text.toLowerCase() };
           if (!boxes[p].some((x) => overlap(x, b) > 0.8)) { boxes[p].push(b); added++; }
         }
-        const known = terms.find((t) => t.text === text.toLowerCase());
-        if (added) { if (known) known.n += added; else terms.push({ text: text.toLowerCase(), n: added }); }
+        if (added && !terms.some((t) => t.text === text.toLowerCase())) terms.push({ text: text.toLowerCase(), n: added });
         result.textContent = !hits.length ? `No matches for “${text}”.` : `Found ${hits.length} ${hits.length === 1 ? 'match' : 'matches'} on ${pagesHit.size} ${pagesHit.size === 1 ? 'page' : 'pages'}${added < hits.length ? `, ${hits.length - added} already covered` : ''}.`;
         if (added && !boxes[page].length) show([...pagesHit][0]);
         term.select();

@@ -419,7 +419,7 @@ const ui = {
           ov.append(d);
         }
         d.dataset.i = i;
-        d.className = `rbox ${cover}${i === bx.sel ? ' on' : ''}${bx.visible(b) ? '' : ' later'}`;
+        d.className = `rbox ${cover}${i === bx.sel ? ' on' : ''}${bx.visible(b) ? '' : ' later'}${b.y * s < 34 ? ' low' : ''}`;
         d.style.left = b.x * s + 'px';
         d.style.top = b.y * s + 'px';
         d.style.width = Math.max(2, b.w * s) + 'px';
@@ -929,8 +929,8 @@ sd.on('init', async (m) => {
     ctx.panel.replaceChildren();
     $('#toolbar').replaceChildren();
     $('#body').classList.add('wide');
-    ui.empty(ctx.stage, "Couldn't open this file", e.message);
-    ui.status('');
+    ui.empty(ctx.stage, "Couldn't open this file", 'Nothing was changed. Check that the file opens in another app, then try again.');
+    ui.status(e.message);
   }
   ui.busy(false);
   ui.check();
