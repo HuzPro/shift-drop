@@ -171,7 +171,8 @@ fn is_hw(enc: &str) -> bool {
 }
 
 /// Listed encoders can still fail (no GPU, driver too old, missing Windows codec), so each one
-/// gets a tiny test encode the first time it's wanted.
+/// gets a short test encode the first time it's wanted. 640x480 because hardware encoders
+/// refuse small frames.
 fn works(enc: &'static str) -> bool {
     static W: OnceLock<Mutex<HashMap<&'static str, bool>>> = OnceLock::new();
     let m = W.get_or_init(Default::default);
@@ -180,7 +181,7 @@ fn works(enc: &'static str) -> bool {
     }
     let ok = has_encoder(enc)
         && ffmpeg_cmd().is_ok_and(|mut c| {
-            c.args(["-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x240:r=30", "-frames:v", "5"])
+            c.args(["-hide_banner", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=640x480:r=30", "-frames:v", "5"])
                 .args(["-c:v", enc, "-pix_fmt", "yuv420p", "-f", "null", "-"])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -212,10 +213,10 @@ pub fn video_encoders(codec: VCodec, hw: bool) -> Vec<&'static str> {
     list.iter().copied().filter(|e| (hw || !is_hw(e)) && works(e)).collect()
 }
 
-/// HEVC when this PC can encode it, else H.264.
-pub fn hevc_or_h264(hw: bool) -> (VCodec, Vec<&'static str>) {
-    let v = video_encoders(VCodec::Hevc, hw);
-    if v.is_empty() { (VCodec::H264, video_encoders(VCodec::H264, hw)) } else { (VCodec::Hevc, v) }
+/// HEVC encoders, then H.264 ones for when none of them takes the frame size (AMF's HEVC
+/// refuses small frames).
+pub fn hevc_then_h264(hw: bool) -> Vec<&'static str> {
+    [video_encoders(VCodec::Hevc, hw), video_encoders(VCodec::H264, hw)].concat()
 }
 
 #[derive(Clone, Copy, Debug)]

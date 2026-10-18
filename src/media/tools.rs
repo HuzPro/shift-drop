@@ -156,7 +156,7 @@ impl Job {
 fn encoders_for(info: &Info, ext: &str, hw: bool) -> Vec<&'static str> {
     match info.video() {
         _ if ext == "webm" => ff::video_encoders(VCodec::Vp9, hw),
-        Some(v) if v.codec == "hevc" => ff::hevc_or_h264(hw).1,
+        Some(v) if v.codec == "hevc" => ff::hevc_then_h264(hw),
         _ => ff::video_encoders(VCodec::H264, hw),
     }
 }
