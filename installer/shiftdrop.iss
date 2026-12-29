@@ -46,7 +46,7 @@ Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "
 
 [Files]
 Source: "{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\vendor\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "..\vendor\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\vendor\models\cutout.onnx"; DestDir: "{app}\models"; Flags: ignoreversion
 Source: "THIRD-PARTY.txt"; DestDir: "{app}"; Flags: ignoreversion
 

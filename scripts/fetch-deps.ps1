@@ -63,14 +63,19 @@ New-Item -ItemType Directory -Force $px | Out-Null
 & "$env:SystemRoot\System32\tar.exe" -xzf (Join-Path $dl 'pdfium-win-x64.tgz') -C $px
 Put (Join-Path $px 'bin\pdfium.dll') $bin
 Copy-Item (Join-Path $px 'LICENSE') (Join-Path $bin 'PDFIUM-LICENSE.txt') -Force
+$pdfLicDir = Join-Path $bin 'licenses\pdfium'
+New-Item -ItemType Directory -Force $pdfLicDir | Out-Null
+Copy-Item (Join-Path $px 'licenses\*') $pdfLicDir -Force
 
 $ox = Expand-To (Join-Path $dl 'onnxruntime-directml.zip') $dl
 Put (Join-Path $ox 'runtimes\win-x64\native\onnxruntime.dll') $bin
-Copy-Item (Join-Path $ox 'LICENSE*') (Join-Path $bin 'ONNXRUNTIME-LICENSE.txt') -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $ox 'LICENSE') (Join-Path $bin 'ONNXRUNTIME-LICENSE.txt') -Force
+Copy-Item (Join-Path $ox 'ThirdPartyNotices.txt') (Join-Path $bin 'ONNXRUNTIME-THIRD-PARTY.txt') -Force
 
 $dx = Expand-To (Join-Path $dl 'directml.zip') $dl
 Put (Join-Path $dx 'bin\x64-win\DirectML.dll') $bin
-Copy-Item (Join-Path $dx 'LICENSE*') (Join-Path $bin 'DIRECTML-LICENSE.txt') -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $dx 'LICENSE.txt') (Join-Path $bin 'DIRECTML-LICENSE.txt') -Force
+Copy-Item (Join-Path $dx 'ThirdPartyNotices.txt') (Join-Path $bin 'DIRECTML-THIRD-PARTY.txt') -Force
 
 Put (Join-Path $dl 'cutout.onnx') (Join-Path $models 'cutout.onnx')
 
