@@ -3,6 +3,7 @@ name = "shiftdrop"
 version = "0.1.0"
 edition = "2024"
 description = "Drag files, tap Shift, drop them on a wedge to convert them."
+license = "MIT"
 publish = false
 
 [lib]

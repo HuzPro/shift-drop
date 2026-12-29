@@ -120,3 +120,7 @@ Bundled as separate files under `bin\` and `models\`; licences in `THIRD-PARTY.t
 FFmpeg 8.1.3 (LGPL 3.0, run as a separate program), PDFium (BSD-3/Apache-2.0), ONNX Runtime (MIT),
 DirectML (Microsoft redistributable), BiRefNet lite (MIT). Rust crates are permissively licensed
 (MIT, Apache-2.0, BSD, Zlib, Unicode-3.0).
+
+## License
+
+ShiftDrop is licensed under the [MIT License](LICENSE).
