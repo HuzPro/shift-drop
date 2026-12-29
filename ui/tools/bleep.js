@@ -19,9 +19,10 @@ Editors.bleep = {
       tl.render();
       sync();
     };
+    const pickRange = () => tl.ranges[tl.sel] || (tl.ranges.length === 1 ? tl.ranges[0] : null);
     m.button('<span class="ico">&#xE710;</span> Bleep here', 'Add a short bleep at the playhead (B)', add);
-    m.button('<span class="ico">&#xE768;</span> Play bleep', 'Play the selected bleep with a moment either side', () => {
-      const r = tl.ranges[tl.sel];
+    const playBtn = m.button('<span class="ico">&#xE768;</span> Play bleep', 'Play the selected bleep with a moment either side', () => {
+      const r = pickRange();
       if (r) m.playRange(Math.max(0, r.start - 0.8), Math.min(d, r.end + 0.8));
     });
     document.addEventListener('keydown', (e) => {
@@ -68,6 +69,7 @@ Editors.bleep = {
         return li;
       }));
       none.hidden = tl.ranges.length > 0;
+      playBtn.disabled = !pickRange();
       const n = merged().length;
       ui.status(n ? `${n} ${n === 1 ? 'bleep' : 'bleeps'} · ${silence ? 'silence' : '1 kHz tone'}` : '');
       ui.check();

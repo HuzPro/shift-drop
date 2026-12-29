@@ -6,11 +6,13 @@ Editors.metadata = {
     // [label, tag written when the file has none of the aliases yet, aliases the readers may return]
     const FIELDS = {
       image: [
-        ['Title', 'ImageDescription', ['ImageDescription', 'XPTitle', 'Title', 'Description', 'ObjectName']],
-        ['Artist', 'Artist', ['Artist', 'Author', 'XPAuthor', 'Creator', 'By-line']],
-        ['Comment', 'UserComment', ['UserComment', 'XPComment', 'Comment']],
-        ['Copyright', 'Copyright', ['Copyright', 'Rights', 'CopyrightNotice']],
-        ['Date taken', 'DateTimeOriginal', ['DateTimeOriginal', 'DateTime', 'CreateDate']],
+        ['Title', 'Title', ['Title']],
+        ['Author', 'Author', ['Author']],
+        ['Subject', 'Subject', ['Subject']],
+        ['Description', 'Description', ['Description']],
+        ['Keywords', 'Keywords', ['Keywords']],
+        ['Copyright', 'Copyright', ['Copyright']],
+        ['Date taken', 'Date taken', ['Date taken']],
       ],
       media: [
         ['Title', 'title', ['title']],
@@ -30,7 +32,7 @@ Editors.metadata = {
       ],
     }[fam];
     const isLoc = (k) => /gps|location|latitude|longitude|geo|coordinates/i.test(k);
-    const EXIF_DATE = /^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$/;
+    const IMAGE_DATE = /^\d{4}[-:]\d{2}[-:]\d{2}(?: \d{2}:\d{2}(?::\d{2})?)?$/;
 
     let tags = {}, failed = null;
     if (!many) {
@@ -76,10 +78,10 @@ Editors.metadata = {
         const fl = ui.field(f[0], '<input type="text" spellcheck="false">');
         const i = $('input', fl);
         i.value = was;
-        i.placeholder = f[1] === 'DateTimeOriginal' ? '2024:05:01 10:30:00' : 'Not set';
+        i.placeholder = f[1] === 'Date taken' ? '2024-05-01 10:30:00' : 'Not set';
         i.title = `Saved as ${key}`;
         i.addEventListener('input', () => { fl.classList.toggle('changed', i.value.trim() !== was.trim()); mark(); });
-        inputs.push({ key, was, i, date: f[1] === 'DateTimeOriginal' });
+        inputs.push({ key, was, i, date: f[1] === 'Date taken' });
       }
       ui.note('Clear a field to remove that tag.');
     }
@@ -108,8 +110,8 @@ Editors.metadata = {
     return {
       params: () => ({ tool: 'metadata', strip_all: all.checked, strip_location: !!(loc && loc.checked), set: set() }),
       valid() {
-        const bad = inputs.find((x) => x.date && !all.checked && x.i.value.trim() && x.i.value.trim() !== x.was.trim() && !EXIF_DATE.test(x.i.value.trim()));
-        if (bad) return 'Write the date like 2024:05:01 10:30:00';
+        const bad = inputs.find((x) => x.date && !all.checked && x.i.value.trim() && x.i.value.trim() !== x.was.trim() && !IMAGE_DATE.test(x.i.value.trim()));
+        if (bad) return 'Write the date like 2024-05-01 10:30:00';
         return all.checked || (loc && loc.checked) || Object.keys(set()).length > 0 || 'Change a field or choose what to remove';
       },
     };

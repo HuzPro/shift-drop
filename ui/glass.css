@@ -156,3 +156,8 @@ select option { background: Canvas; color: CanvasText; }
 
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--well); border-top-color: var(--accent2); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; }
+  .rise { animation-duration: .01ms !important; }
+}

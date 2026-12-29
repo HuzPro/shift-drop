@@ -842,8 +842,8 @@
    "strip_all": false,
    "strip_location": false,
    "set": {
-    "ImageDescription": "Résumé ✓ 写真 — 2",
-    "Artist": ""
+    "Title": "Résumé ✓ 写真 — 2",
+    "Author": ""
    }
   }
  },
@@ -854,7 +854,7 @@
    "strip_all": false,
    "strip_location": false,
    "set": {
-    "DateTimeOriginal": "1st May 2024"
+    "Date taken": "1st May 2024"
    }
   }
  },

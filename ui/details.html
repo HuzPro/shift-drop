@@ -36,7 +36,11 @@
       list.append(d);
     }
   });
-  document.getElementById('copy').onclick = () => { navigator.clipboard.writeText(text); sd.toast('Copied'); };
+  document.getElementById('copy').onclick = () => {
+    sd.post('copy_text', { text });
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+    sd.toast('Copied');
+  };
   document.getElementById('ok').onclick = () => sd.post('close');
 </script>
 </body>

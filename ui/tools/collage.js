@@ -36,6 +36,13 @@ Editors.collage = {
       },
     });
 
+    function autoWidth() {
+      const n = items.length;
+      if (st.layout === 'Column') return 1200;
+      if (st.layout === 'Grid') return ui.clamp(Math.ceil(Math.sqrt(n)) * 700, 700, 8000);
+      return AUTO_W;
+    }
+
     function layout(W) {
       const s = st.spacing, n = items.length, sum = (a) => a.reduce((t, it) => t + it.a, 0), cells = [];
       if (st.layout === 'Row') {
@@ -50,17 +57,18 @@ Editors.collage = {
         for (const it of items) { cells.push([s, y, w, w / it.a, false]); y += w / it.a + s; }
         return [cells, y];
       }
+      const meanAspect = ui.clamp(sum(items) / Math.max(1, n), 0.66, 1.6);
       if (st.layout === 'Featured') {
-        const w0 = Math.max(1, W - 2 * s), h0 = w0 / ui.clamp(items[0].a, 0.75, 2.2), rest = items.slice(1);
+        const w0 = Math.max(1, W - 2 * s), h0 = w0 / ui.clamp(items[0].a, 0.75, 2.5), rest = items.slice(1);
         cells.push([s, s, w0, h0, true]);
         if (!rest.length) return [cells, h0 + 2 * s];
-        const hr = Math.max(1, (W - s * (rest.length + 1)) / sum(rest));
-        let x = s;
-        for (const it of rest) { cells.push([x, 2 * s + h0, it.a * hr, hr, false]); x += it.a * hr + s; }
-        return [cells, 3 * s + h0 + hr];
+        const cols = Math.min(rest.length, 4), rowsN = Math.ceil(rest.length / cols);
+        const cw = Math.max(1, (W - s * (cols + 1)) / cols), ch = cw / meanAspect, y0 = h0 + 2 * s;
+        rest.forEach((_, i) => cells.push([s + (i % cols) * (cw + s), y0 + Math.floor(i / cols) * (ch + s), cw, ch, true]));
+        return [cells, y0 + rowsN * (ch + s)];
       }
       const cols = Math.ceil(Math.sqrt(n)), rowsN = Math.ceil(n / cols);
-      const cw = Math.max(1, (W - s * (cols + 1)) / cols), ch = cw / ui.clamp(sum(items) / n, 0.66, 1.6);
+      const cw = Math.max(1, (W - s * (cols + 1)) / cols), ch = cw / meanAspect;
       items.forEach((_, i) => cells.push([s + (i % cols) * (cw + s), s + Math.floor(i / cols) * (ch + s), cw, ch, true]));
       return [cells, s + rowsN * (ch + s)];
     }
@@ -72,7 +80,7 @@ Editors.collage = {
       requestAnimationFrame(() => { queued = false; paint(); });
     };
     function paint() {
-      const W = st.width || AUTO_W, [cells, Hout] = layout(W);
+      const W = st.width || autoWidth(), [cells, Hout] = layout(W);
       const r = ctx.stage.getBoundingClientRect(), dpr = devicePixelRatio || 1;
       const z = ui.fit(W, Hout, r.width - 48, r.height - 48, 1);
       cv.style.width = W * z + 'px';

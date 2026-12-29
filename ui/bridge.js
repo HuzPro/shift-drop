@@ -73,7 +73,7 @@ const sd = (() => {
     return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
   };
 
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') post('close'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) post('close'); });
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
   window.addEventListener('DOMContentLoaded', () => post('ready'));
 

@@ -5,7 +5,7 @@
 <title>Welcome to ShiftDrop</title>
 <link rel="stylesheet" href="glass.css">
 <style>
-  body { display: grid; grid-template-rows: 1fr auto; padding: 18px; gap: 14px; }
+  body { display: grid; grid-template-rows: 1fr auto auto; padding: 18px; gap: 14px; }
   .hero { display: grid; grid-template-columns: 300px 1fr; gap: 26px; align-items: center; padding: 26px 30px; }
   .stage { position: relative; width: 300px; height: 300px; }
   .wheel { position: absolute; inset: 20px; animation: bloom 6s cubic-bezier(.2, .8, .2, 1) infinite; }
@@ -25,6 +25,12 @@
   @keyframes drag { 0% { left: -10px; top: 210px; } 22% { left: 121px; top: 115px; } 50% { left: 121px; top: 115px; } 64%, 80% { left: 121px; top: 34px; opacity: 1; } 88%, 100% { left: 121px; top: 34px; opacity: 0; transform: scale(.7); } }
   @keyframes hot { 0%, 55% { opacity: 0; } 62%, 84% { opacity: 1; } 92%, 100% { opacity: 0; } }
   @keyframes tap { 0%, 23% { transform: none; } 25% { transform: translateY(2px) scale(.96); background: linear-gradient(180deg, var(--accent1), var(--accent2)); color: #fff; } 30%, 100% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .wheel, .file, .petal.hot, .key kbd { animation: none; }
+    .wheel { opacity: 1; transform: scale(1); }
+    .file { left: 121px; top: 115px; opacity: 1; }
+    .petal.hot { opacity: 1; }
+  }
   .copy h1 { font-size: 30px; margin-bottom: 10px; }
   .steps { margin-top: 18px; display: grid; gap: 12px; }
   .step { display: flex; gap: 12px; align-items: flex-start; }
@@ -71,7 +77,7 @@
 </footer>
 <script src="bridge.js"></script>
 <script>
-  const labels = ['JPG', 'PNG', 'WEBP', 'TXT', 'DOCX', 'MD'];
+  const labels = ['JPG', 'PNG', 'WEBP', 'TXT', 'MD'];
   const g = document.getElementById('petals');
   const n = labels.length, ro = 118, ri = 50, gap = 5;
   labels.forEach((l, i) => {

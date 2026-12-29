@@ -64,35 +64,68 @@ sd.on('init', (m) => {
   });
 
   const hk = $('#hotkey');
-  const paintHk = () => hk.innerHTML = S.hotkey
-    ? `<span class="keycap">${S.hotkey.split('+').map((k) => `<kbd>${k}</kbd>`).join('')}</span>` : '<span class="dim">Off. Click to set</span>';
+  let stopRec = null;
+  const paintHk = () => {
+    hk.replaceChildren();
+    if (S.hotkey) {
+      const wrap = document.createElement('span');
+      wrap.className = 'keycap';
+      for (const k of S.hotkey.split('+')) {
+        const cap = document.createElement('kbd');
+        cap.textContent = k;
+        wrap.append(cap);
+      }
+      hk.append(wrap);
+    } else {
+      const dim = document.createElement('span');
+      dim.className = 'dim';
+      dim.textContent = 'Off. Click to set';
+      hk.append(dim);
+    }
+  };
+  const keyName = (e) => {
+    if (e.code && /^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
+    if (e.code && /^Digit[0-9]$/.test(e.code)) return e.code.slice(5);
+    if (e.code === 'Space' || e.key === ' ') return 'Space';
+    if (e.key === 'Enter' || e.key === 'Tab') return e.key;
+    if (/^F([1-9]|1\d|2[0-4])$/.test(e.key)) return e.key;
+    if (e.key.length === 1 && /^[a-zA-Z0-9]$/.test(e.key)) return e.key.toUpperCase();
+    return null;
+  };
   paintHk();
   hk.onclick = () => {
+    if (stopRec) { stopRec(); return; }
     hk.classList.add('rec');
-    hk.innerHTML = '<span class="dim">Press a shortcut…</span>';
+    hk.innerHTML = '<span class="dim">Press a shortcut… (Esc cancels)</span>';
+    const done = () => {
+      document.removeEventListener('keydown', onKey, true);
+      hk.classList.remove('rec');
+      stopRec = null;
+      paintHk();
+    };
     const onKey = (e) => {
       e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') { done(); return; }
       if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
       const parts = [];
       if (e.ctrlKey) parts.push('Ctrl');
       if (e.altKey) parts.push('Alt');
       if (e.shiftKey) parts.push('Shift');
       if (e.metaKey) parts.push('Win');
-      let k = e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key;
-      if (!parts.length || !(/^[A-Z0-9]$/.test(k) || /^F\d{1,2}$/.test(k) || ['Space', 'Enter', 'Tab'].includes(k))) {
+      const k = keyName(e);
+      if (!parts.length || !k) {
         sd.toast('Use Ctrl, Alt, Shift or Win with a letter, number, F-key or Space');
         return;
       }
-      if (e.key === 'Escape') parts.length = 0;
       S.hotkey = [...parts, k].join('+');
-      document.removeEventListener('keydown', onKey, true);
-      hk.classList.remove('rec');
-      paintHk();
+      done();
       changed();
     };
+    stopRec = done;
     document.addEventListener('keydown', onKey, true);
   };
-  $('#hotkey-off').onclick = () => { S.hotkey = ''; paintHk(); changed(); };
+  $('#hotkey-off').onclick = () => { if (stopRec) stopRec(); S.hotkey = ''; paintHk(); changed(); };
 
   seg('theme', () => S.theme, (v) => { S.theme = v; sd.post('preview_theme', { settings: S }); });
   seg('level', () => S.prefs.compress_level, (v) => S.prefs.compress_level = v);
@@ -118,7 +151,17 @@ sd.on('init', (m) => {
   const outseg = $('#outseg');
   const paintOut = () => {
     $$('button', outseg).forEach((b) => b.classList.toggle('on', (b.dataset.v === 'folder') === !!S.output_dir));
-    $('#outdesc').innerHTML = S.output_dir ? `<span class="path" title="${S.output_dir}">${S.output_dir}</span>` : 'Beside the original file.';
+    const desc = $('#outdesc');
+    desc.replaceChildren();
+    if (S.output_dir) {
+      const span = document.createElement('span');
+      span.className = 'path';
+      span.title = S.output_dir;
+      span.textContent = S.output_dir;
+      desc.append(span);
+    } else {
+      desc.textContent = 'Beside the original file.';
+    }
   };
   $$('button', outseg).forEach((b) => b.onclick = async () => {
     if (b.dataset.v === 'beside') S.output_dir = null;

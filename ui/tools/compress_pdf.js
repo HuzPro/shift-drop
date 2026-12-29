@@ -54,15 +54,17 @@ Editors.compress_pdf = {
       est.textContent = 'Estimating…';
       est.classList.add('busy');
       sub.textContent = '';
+      ui.status('');
       try {
         const s = await serial(() => g === gen ? sd.call('estimate', params(), f0.path) : null);
         if (g !== gen || s == null) return;
         est.textContent = 'about ' + sd.fmtSize(s);
         const pct = Math.round((1 - s / f0.size) * 100);
         sub.textContent = pct > 0 ? `${pct}% smaller` : pct < 0 ? 'Already well compressed' : 'about the same';
-      } catch {
+      } catch (e) {
         if (g !== gen) return;
-        est.textContent = 'No estimate';
+        est.textContent = /small as it gets/.test(e.message) ? 'Already small' : 'No estimate';
+        ui.status(e.message);
       }
       est.classList.remove('busy');
     }, 400);

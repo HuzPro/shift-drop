@@ -42,8 +42,8 @@ Editors.crop_image = {
       const c = cv.getContext('2d');
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.translate(cv.width / 2, cv.height / 2);
-      c.rotate(rotate * Math.PI / 180);
       c.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+      c.rotate(rotate * Math.PI / 180);
       const dw = img.width * devicePixelRatio * k, dh = img.height * devicePixelRatio * k;
       c.drawImage(img, -dw / 2, -dh / 2, dw, dh);
       place();
@@ -104,9 +104,10 @@ Editors.crop_image = {
       place();
     });
     ov.addEventListener('pointerup', () => drag = null);
+    ov.addEventListener('pointercancel', () => drag = null);
 
     const ratios = [['free', 'Free'], ['orig', 'Original'], ['1', '1:1'], ['1.3333', '4:3'], ['1.5', '3:2'], ['1.7778', '16:9'], ['0.5625', '9:16']];
-    ui.choice('Aspect ratio', ratios, 'free', (v) => {
+    const aspectChoice = ui.choice('Aspect ratio', ratios, 'free', (v) => {
       aspect = v === 'free' ? null : v === 'orig' ? W / H : +v;
       if (aspect) { rect = { x: 0, y: 0, w: W, h: H }; applyAspect(); }
       place();
@@ -127,7 +128,7 @@ Editors.crop_image = {
     ui.tool('&#xE7AD;', 'Rotate right', () => turn(90)).style.transform = 'scaleX(-1)';
     ui.tool('&#xE8AB;', 'Flip horizontally', () => { flipH = !flipH; draw(); });
     ui.tool('&#xE8AB;', 'Flip vertically', () => { flipV = !flipV; draw(); }).style.transform = 'rotate(90deg)';
-    ui.tool('&#xE777;', 'Reset', () => { rotate = 0; flipH = flipV = false; [W, H] = dims; rect = { x: 0, y: 0, w: W, h: H }; draw(); });
+    ui.tool('&#xE777;', 'Reset', () => { rotate = 0; flipH = flipV = false; aspect = null; aspectChoice.set('free'); [W, H] = dims; rect = { x: 0, y: 0, w: W, h: H }; draw(); });
 
     new ResizeObserver(draw).observe(ctx.stage);
     draw();

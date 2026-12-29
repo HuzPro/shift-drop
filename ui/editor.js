@@ -902,9 +902,12 @@ sd.on('init', async (m) => {
     stage: $('#stage'),
     panel: $('#panel'),
     url: (p) => {
-      const norm = (s) => s.replace(/\//g, '\\').toLowerCase();
+      const norm = (s) => s.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+      const np = p.replace(/\//g, '\\');
       for (const [host, dir] of Object.entries(m.hosts)) {
-        if (norm(p).startsWith(norm(dir) + '\\')) return `https://${host}/` + p.slice(dir.length + 1).split(/[\\/]/).map(encodeURIComponent).join('/');
+        const nd = norm(dir);
+        const baseLen = dir.replace(/[\\/]+$/, '').length;
+        if (np.toLowerCase().startsWith(nd + '\\')) return `https://${host}/` + np.slice(baseLen + 1).split('\\').map(encodeURIComponent).join('/');
       }
       return null;
     },

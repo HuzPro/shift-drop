@@ -94,7 +94,7 @@ function backend(kind, fail = new Set()) {
     switch (fn) {
       case 'image_preview': return `${PREV}\\${base(p)}-${args[1]}.png`;
       case 'image_dimensions': return [4032, 3024];
-      case 'image_metadata': return { Make: 'Canon', Model: 'EOS R6', DateTimeOriginal: '2024:05:01 10:00:00', Artist: 'Huz', GPSLatitude: '51.5', GPSLongitude: '-0.12', ImageDescription: 'Résumé ✓ 写真', Copyright: '' };
+      case 'image_metadata': return { Dimensions: '4032 × 3024', Camera: 'Canon EOS R6', 'Date taken': '2024-05-01 10:00:00', Author: 'Huz', 'GPS latitude': '51.500000', 'GPS longitude': '-0.120000', Title: 'Résumé ✓ 写真', Copyright: '' };
       case 'detect_faces': return [{ x: 100, y: 120, w: 200, h: 220 }, { x: 900, y: 300, w: 180, h: 200 }, { x: 100, y: 120, w: 200, h: 220 }];
       case 'detect_text': return [['Hello', { x: 10, y: 20, w: 80, h: 24 }], ['secret', { x: 120, y: 20, w: 70, h: 24 }], ['SECRET', { x: 300, y: 400, w: 90, h: 24 }], ['', { x: 0, y: 0, w: 4, h: 4 }], ['写真', { x: 500, y: 60, w: 50, h: 24 }]];
       case 'media_probe': return kind === 'Audio'
@@ -272,11 +272,11 @@ const scenarios = [
   S('metadata', 'Image', ['photo.jpg'], {
     name: 'metadata edits a title in unicode and clears the artist', valid: true,
     act: async (a) => { const [title, artist] = a.$$('#panel input[type=text]'); a.input(title, '  Résumé ✓ 写真 — 2  '); title.dispatchEvent(new (a.eval('Event'))('blur')); a.input(artist, ''); await a.tick(20); },
-    expect: (p) => p.set.ImageDescription === 'Résumé ✓ 写真 — 2' && p.set.Artist === '' && Object.keys(p.set).length === 2,
+    expect: (p) => p.set.Title === 'Résumé ✓ 写真 — 2' && p.set.Author === '' && Object.keys(p.set).length === 2,
   }),
   S('metadata', 'Image', ['photo.jpg'], {
     name: 'metadata rejects a badly written date', valid: false,
-    act: async (a) => { const i = a.$$('#panel input[type=text]')[4]; a.input(i, '1st May 2024'); await a.tick(20); },
+    act: async (a) => { const inputs = a.$$('#panel input[type=text]'); a.input(inputs[inputs.length - 1], '1st May 2024'); await a.tick(20); },
   }),
   S('compress_image', 'Image', ['photo.jpg'], {
     name: 'compress_image refuses a tiny custom side', valid: false,
