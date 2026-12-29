@@ -134,15 +134,22 @@ fn new_tags_are_written_to_a_copy_and_read_back_the_same() {
     let set = BTreeMap::from([
         ("Title".to_string(), "Beach day ☀ 日本".to_string()),
         ("Author".to_string(), "Huz; Sam".to_string()),
+        ("Subject".to_string(), "Summer".to_string()),
+        ("Description".to_string(), "Golden hour".to_string()),
+        ("Keywords".to_string(), "coast; sunset".to_string()),
         ("Date taken".to_string(), "2023-12-31 23:59:00".to_string()),
         ("GPS latitude".to_string(), "-33.856".to_string()),
-        ("Copyright".to_string(), "".to_string()),
+        ("Copyright".to_string(), "CC0".to_string()),
     ]);
     let out = edit(&src, Metadata { set, ..Default::default() }).unwrap();
     assert_eq!(out, d.join("beach Edited.jpg"));
     let t = tags(&out);
     assert_eq!(t["Title"], "Beach day ☀ 日本");
     assert_eq!(t["Author"], "Huz; Sam");
+    assert_eq!(t["Subject"], "Summer");
+    assert_eq!(t["Description"], "Golden hour");
+    assert_eq!(t["Keywords"], "coast; sunset");
+    assert_eq!(t["Copyright"], "CC0");
     assert_eq!(t["Date taken"], "2023-12-31 23:59:00");
     assert_eq!(t["GPS latitude"], "-33.856000");
     assert_eq!(t["Camera"], "Canon EOS R5", "untouched tags stay");

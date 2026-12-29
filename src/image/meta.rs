@@ -449,7 +449,7 @@ fn blank_xmp_gps(b: &mut [u8]) -> bool {
         };
         match end {
             Some(end) => {
-                let from = if b[start - 1] == b'<' { start - 1 } else { start };
+                let from = if start > 0 && b[start - 1] == b'<' { start - 1 } else { start };
                 b[from..end].fill(b' ');
                 changed = true;
                 i = end;
@@ -523,6 +523,13 @@ mod tests {
         assert_eq!(b.len(), xmp.len());
         let s = String::from_utf8(b).unwrap();
         assert!(!s.contains("GPS") && !s.contains("51,30") && s.contains(r#"tiff:Make="X""#));
+    }
+
+    #[test]
+    fn xmp_gps_at_offset_zero_does_not_underflow() {
+        let mut b = br#"exif:GPSLatitude="51,30.1N""#.to_vec();
+        assert!(blank_xmp_gps(&mut b));
+        assert!(b.iter().all(|&c| c == b' '));
     }
 
     #[test]

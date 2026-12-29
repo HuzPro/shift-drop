@@ -52,6 +52,14 @@ pub fn folder_for(input: &Path, suffix: &str) -> PathBuf {
     fit_name(dir_of(input).join(format!("{} {suffix}", stem_ext(input).0)), suffix.chars().count() + 1)
 }
 
+/// Redirects an output path into `dir` when the user configured a custom output folder.
+pub fn place(want: PathBuf, dir: Option<&Path>) -> PathBuf {
+    match dir.filter(|d| !d.as_os_str().is_empty()) {
+        Some(d) => d.join(want.file_name().unwrap_or_default()),
+        None => want,
+    }
+}
+
 /// Shortens a stem that would push the name past what Windows allows (255 per name, and our temp
 /// name adds ~10), keeping the last `keep` characters (a tool suffix) intact.
 fn fit_name(want: PathBuf, keep: usize) -> PathBuf {
@@ -166,7 +174,9 @@ pub struct Pending {
 
 impl Pending {
     pub fn new(want: PathBuf) -> io::Result<Pending> {
-        match Self::claim_tmp(&want) {
+        let dir = dir_of(&want);
+        let ready = if dir.exists() { Ok(()) } else { fs::create_dir_all(dir) };
+        match ready.and_then(|_| Self::claim_tmp(&want)) {
             Ok(tmp) => Ok(Pending { tmp, want, relocated: false, done: false }),
             Err(e) if e.kind() == io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(19) => {
                 let dir = fallback_dir();

@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::path::Path;
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -33,7 +33,10 @@ pub enum Page<'a> {
 
 /// Prints `page` to the PDF `out` (Letter or A4 by the user's locale).
 pub fn html_to_pdf(page: Page, out: &Path, ctx: &Ctx) -> OpResult<()> {
+    static PRINT_LOCK: Mutex<()> = Mutex::new(());
     runtime_installed()?;
+    let _guard = PRINT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    ctx.check()?;
     let scratch = Scratch::new()?;
     let file = match page {
         Page::File(p) => std::path::absolute(p)?,
@@ -125,7 +128,7 @@ fn render(url: &str, pdf: &Path, ctx: &Ctx) -> OpResult<()> {
             let _ = tx.send(hr.and_then(|_| env.ok_or_else(|| E_POINTER.into())));
             Ok(())
         }));
-        let profile = HSTRING::from(local_dir().join("WebView2").as_os_str());
+        let profile = HSTRING::from(local_dir().join("WebView2-Print").as_os_str());
         CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), &profile, None, &created)?;
         let env = pump(&rx, ctx, deadline)?.map_err(|_| failed("start"))?;
 

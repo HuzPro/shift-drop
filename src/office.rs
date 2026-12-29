@@ -191,7 +191,7 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
     };
     ctx.check()?;
     let files = tidy(to, files)?;
-    let outs = place(input, to, if kind == Kind::Sheet { "Sheets" } else { "Slides" }, files)?;
+    let outs = place(input, to, if kind == Kind::Sheet { "Sheets" } else { "Slides" }, files, ctx)?;
     ctx.progress.set(1.0);
     Ok(outs)
 }
@@ -235,18 +235,18 @@ fn sniff(input: &Path, ext: &str) -> OpResult<()> {
     }
 }
 
-/// Moves finished files out of the temp folder: one file sits beside the input, several go in a
-/// new `<stem> <suffix>` folder.
-fn place(input: &Path, to: Format, suffix: &str, files: Vec<(String, PathBuf)>) -> OpResult<Outputs> {
+/// Moves finished files out of the temp folder: one file sits beside the input (or in the user's
+/// output folder), several go in a new `<stem> <suffix>` folder.
+fn place(input: &Path, to: Format, suffix: &str, files: Vec<(String, PathBuf)>, ctx: &Ctx) -> OpResult<Outputs> {
     match &files[..] {
         [] => Err(OpError::Failed("Office finished but didn't produce a file.".into())),
         [(_, f)] => {
-            let p = Pending::new(converted(input, to.ext()))?;
+            let p = Pending::new(ctx.dest(converted(input, to.ext())))?;
             fs::copy(f, p.tmp())?;
             Ok(vec![p.commit()?])
         }
         many => {
-            let dir = PendingDir::claim(&folder_for(input, suffix))?;
+            let dir = PendingDir::claim(&ctx.dest(folder_for(input, suffix)))?;
             for (name, f) in many {
                 fs::copy(f, dir.path().join(name))?;
             }

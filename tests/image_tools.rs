@@ -379,6 +379,27 @@ fn a_collage_of_two_hundred_pictures_stays_within_size_limits() {
 }
 
 #[test]
+fn a_collage_with_transparent_background_saves_a_png_with_alpha() {
+    let d = scratch("collage-alpha");
+    let red = write_png(&d.join("red.png"), 100, 100, |_, _| [255, 0, 0, 255]);
+    let blue = write_png(&d.join("blue.png"), 100, 100, |_, _| [0, 0, 255, 255]);
+    let p = Collage {
+        order: vec![red.clone(), blue.clone()],
+        layout: CollageLayout::Row,
+        width: 400,
+        spacing: 24,
+        radius: 16,
+        background: Color { r: 255, g: 255, b: 255, a: 0 },
+    };
+    let out = run(ToolId::Collage, &[red, blue], Params::Collage(p)).unwrap().remove(0);
+    assert_eq!(out, d.join("red Collage.png"));
+    assert!(is_png(&out));
+    let img = decode(&out).unwrap();
+    assert_eq!(img.at(4, 4)[3], 0, "outer padding stays transparent");
+    assert_eq!(img.at(100, img.h / 2)[3], 255, "placed photo stays opaque");
+}
+
+#[test]
 fn edits_and_marks_on_a_picture_wider_than_direct2d_allows_are_done_in_seamless_tiles() {
     let d = scratch("tiles");
     let src = write_png(&d.join("strip.png"), 20000, 24, |_, _| [100, 100, 100, 255]);

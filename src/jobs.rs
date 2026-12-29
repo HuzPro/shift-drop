@@ -135,7 +135,12 @@ pub fn start(title: String, work: Work, inputs: Vec<PathBuf>, prefs: Prefs) -> A
                         let mut s = j.state.lock().unwrap();
                         match r {
                             Ok(outs) => {
-                                s.relocated |= outs.iter().any(|o| o.starts_with(crate::naming::fallback_dir()));
+                                let fb = crate::naming::fallback_dir();
+                                let asked_fb = prefs.output_dir.as_deref().is_some_and(|d| d.starts_with(&fb));
+                                let from_fb = unit[0].starts_with(&fb);
+                                if !asked_fb && !from_fb {
+                                    s.relocated |= outs.iter().any(|o| o.starts_with(&fb));
+                                }
                                 s.outputs.extend(outs);
                                 s.done += 1;
                             }
@@ -176,5 +181,42 @@ impl Ledger {
         if self.jobs.len() > 30 {
             self.jobs.remove(0);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_output_dir_receives_converted_files_and_archives() {
+        let base = std::env::temp_dir().join(format!("shiftdrop-outdir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let src_dir = base.join("src");
+        let out_dir = base.join("custom-out").join("nested");
+        std::fs::create_dir_all(&src_dir).unwrap();
+        let md = src_dir.join("note.md");
+        std::fs::write(&md, "# Hello\n\nBody text.\n").unwrap();
+
+        let prefs = Prefs { output_dir: Some(out_dir.clone()), ..Default::default() };
+        let job = start("Convert".into(), Work::Convert(Format::Html), vec![md.clone()], prefs.clone());
+        while !job.snapshot().finished {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let snap = job.snapshot();
+        assert!(snap.failed.is_empty(), "{:?}", snap.failed);
+        assert_eq!(snap.outputs, vec![out_dir.join("note.html")]);
+        assert!(!snap.relocated);
+        assert!(!src_dir.join("note.html").exists());
+
+        let zip_job = start("Zip".into(), Work::Zip, vec![md], prefs);
+        while !zip_job.snapshot().finished {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let zsnap = zip_job.snapshot();
+        assert!(zsnap.failed.is_empty(), "{:?}", zsnap.failed);
+        assert_eq!(zsnap.outputs, vec![out_dir.join("note.zip")]);
+        assert!(!zsnap.relocated);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

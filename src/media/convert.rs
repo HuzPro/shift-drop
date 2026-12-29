@@ -26,7 +26,7 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
         return Err(OpError::Unsupported(format!("ShiftDrop can't turn this file into {}.", to.label())));
     }
     let info = Info::of(input)?;
-    let out = Pending::new(naming::converted(input, to.ext()))?;
+    let out = Pending::new(ctx.dest(naming::converted(input, to.ext())))?;
     match to {
         Mp3 | M4a | Wav | Flac | Ogg | Opus | Aiff | Wma => {
             let a = info.audio().next().ok_or_else(|| no_sound(input, &info))?;

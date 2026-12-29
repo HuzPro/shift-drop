@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, POINTL, RECT, WPARAM};
+use windows::Win32::Foundation::{GlobalFree, HWND, LPARAM, LRESULT, POINT, POINTL, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
@@ -78,6 +78,7 @@ struct Wheel {
     glass: Option<ID2D1Bitmap1>,
     shadow: Option<ID2D1Bitmap1>,
     petals: Vec<ID2D1Geometry>,
+    petals_gen: u64,
     palette: Palette,
     settings: Settings,
     caps: Caps,
@@ -152,6 +153,7 @@ pub fn init(on_choose: impl Fn(Choice) + 'static) -> Result<()> {
                 glass: None,
                 shadow: None,
                 petals: vec![],
+                petals_gen: 0,
                 palette: theme::palette(&Settings::default()),
                 settings: Settings::default(),
                 caps: Caps::default(),
@@ -214,7 +216,7 @@ pub fn open(kind: WheelKind, mode: Mode, files: Vec<PathBuf>, settings: &Setting
 
 /// Another trigger key while open: swap the petals in place.
 pub fn swap(kind: WheelKind) {
-    let hwnd = with(|w| {
+    let swapped = with(|w| {
         if w.kind == kind || !matches!(w.phase, Some(Phase::Open | Phase::Probing)) {
             return None;
         }
@@ -222,11 +224,23 @@ pub fn swap(kind: WheelKind) {
         w.hot = None;
         let files = std::mem::take(&mut w.files);
         w.set_files(files);
+        let mut p = POINT::default();
+        unsafe {
+            let _ = GetCursorPos(&mut p);
+        }
+        w.hot = match w.hit(p) {
+            Hit::Petal(i) => Some(i),
+            _ => None,
+        };
         w.opened = Instant::now() - std::time::Duration::from_millis(90);
-        Some(w.hwnd)
+        let label = w.hot.and_then(|i| w.wedges.get(i)).map(|x| x.title.clone());
+        Some((w.hwnd, w.data.clone(), label))
     })
     .flatten();
-    if let Some(h) = hwnd {
+    if let Some((h, data, label)) = swapped {
+        if let Some(d) = &data {
+            describe(d, label.as_deref());
+        }
         unsafe {
             let _ = PostMessageW(Some(h), WM_FRAME, WPARAM(0), LPARAM(0));
         }
@@ -345,8 +359,9 @@ impl Wheel {
             let _ = GetMonitorInfoW(mon, &mut mi);
             let work = mi.rcWork;
             let r = (lay::RING * self.scale) as i32 + 4;
+            let r_bottom = ((lay::RING + 38.0) * self.scale) as i32;
             let cx = p.x.clamp(work.left + r, (work.right - r).max(work.left + r));
-            let cy = p.y.clamp(work.top + r, (work.bottom - r).max(work.top + r));
+            let cy = p.y.clamp(work.top + r, (work.bottom - r_bottom).max(work.top + r));
             let half = (self.size_px / 2) as i32;
             self.pos = POINT { x: cx - half, y: cy - half };
             self.centre = (lay::SIZE / 2.0, lay::SIZE / 2.0);
@@ -391,6 +406,7 @@ impl Wheel {
         self.wedges = ws;
         self.hot_amt = vec![0.0; self.wedges.len()];
         self.petals = petal_geometries(self.wedges.len()).unwrap_or_default();
+        self.petals_gen = Gfx::generation();
         self.summary = match self.files.len() {
             0 => (String::new(), String::new()),
             1 => {
@@ -533,6 +549,10 @@ fn render() {
 
 impl Wheel {
     fn surface_present(&mut self, now: Instant) -> Result<()> {
+        if self.petals_gen != Gfx::generation() && !self.wedges.is_empty() {
+            self.petals = petal_geometries(self.wedges.len()).unwrap_or_default();
+            self.petals_gen = Gfx::generation();
+        }
         let pos = self.pos;
         let n = self.size_px;
         let scale = self.scale;
@@ -674,13 +694,11 @@ fn draw(g: &Gfx, w: &Wheel, now: Instant) -> Result<()> {
                 )?;
                 dc.FillGeometry(geo, &acc, None);
             }
-            dc.SetTransform(&(Matrix3x2::scale(ps, ps) * Matrix3x2::translation(dx * push, dy * push) * m));
             let rim = g.linear(
-                v2(cx - lay::R_OUT, cy - lay::R_OUT),
-                v2(cx + lay::R_OUT, cy + lay::R_OUT),
+                v2(-lay::R_OUT, -lay::R_OUT),
+                v2(lay::R_OUT, lay::R_OUT),
                 &[(0.0, with_alpha(p.rim_bright, pa)), (0.5, with_alpha(p.rim_dim, pa)), (1.0, with_alpha(p.rim_bright, 0.5 * pa))],
             )?;
-            dc.SetTransform(&pm);
             dc.DrawGeometry(geo, &rim, 1.0, None);
 
             // label: format name, or icon over a small caps caption
@@ -737,37 +755,39 @@ fn draw(g: &Gfx, w: &Wheel, now: Instant) -> Result<()> {
             .filter(|(m, _, _)| *m != Modifier::Off)
             .map(|(m, k, name)| (format!("{} {name}", key_name(*m)), *k == w.kind))
             .collect();
-        let mut x = 0.0;
-        let layouts: Vec<_> = parts
-            .iter()
-            .map(|(t, on)| {
-                let l = g.layout(t, &fonts.hint, 200.0, 16.0, 0.3).unwrap();
-                let wdt = g.text_width(&l);
-                (l, wdt, *on)
-            })
-            .collect();
-        let total: f32 = layouts.iter().map(|(_, wd, _)| wd + 18.0).sum::<f32>() - 18.0;
-        let y = cy + lay::RING + 12.0;
-        let capsule = D2D1_ROUNDED_RECT {
-            rect: D2D_RECT_F { left: cx - total / 2.0 - 12.0, top: y - 5.0, right: cx + total / 2.0 + 12.0, bottom: y + 21.0 },
-            radiusX: 13.0,
-            radiusY: 13.0,
-        };
-        let cg = g.factory.CreateRoundedRectangleGeometry(&capsule)?;
-        glass_fill(g, w, &cg.cast()?, &Matrix3x2::identity(), if p.dark { rgba(16, 16, 20, 0.55) } else { rgba(255, 255, 255, 0.55) })?;
-        dc.SetTransform(&Matrix3x2::identity());
-        dc.DrawRoundedRectangle(&capsule, &g.solid(with_alpha(p.rim_bright, 0.5))?, 0.8, None);
-        for (l, wd, on) in layouts {
-            let b = if on { g.solid(p.label)? } else { g.solid(p.label_dim)? };
-            let pill_w = wd + 14.0;
-            let left = cx - total / 2.0 + x - 7.0;
-            if on {
-                let pill = D2D1_ROUNDED_RECT { rect: D2D_RECT_F { left, top: y - 1.0, right: left + pill_w, bottom: y + 17.0 }, radiusX: 9.0, radiusY: 9.0 };
-                let pb = g.solid(if p.dark { rgba(255, 255, 255, 0.16) } else { rgba(255, 255, 255, 0.85) })?;
-                dc.FillRoundedRectangle(&pill, &pb);
+        if !parts.is_empty() {
+            let mut x = 0.0;
+            let layouts: Vec<_> = parts
+                .iter()
+                .map(|(t, on)| {
+                    let l = g.layout(t, &fonts.hint, 200.0, 16.0, 0.3).unwrap();
+                    let wdt = g.text_width(&l);
+                    (l, wdt, *on)
+                })
+                .collect();
+            let total: f32 = layouts.iter().map(|(_, wd, _)| wd + 18.0).sum::<f32>() - 18.0;
+            let y = cy + lay::RING + 12.0;
+            let capsule = D2D1_ROUNDED_RECT {
+                rect: D2D_RECT_F { left: cx - total / 2.0 - 12.0, top: y - 5.0, right: cx + total / 2.0 + 12.0, bottom: y + 21.0 },
+                radiusX: 13.0,
+                radiusY: 13.0,
+            };
+            let cg = g.factory.CreateRoundedRectangleGeometry(&capsule)?;
+            glass_fill(g, w, &cg.cast()?, &Matrix3x2::identity(), if p.dark { rgba(16, 16, 20, 0.55) } else { rgba(255, 255, 255, 0.55) })?;
+            dc.SetTransform(&Matrix3x2::identity());
+            dc.DrawRoundedRectangle(&capsule, &g.solid(with_alpha(p.rim_bright, 0.5))?, 0.8, None);
+            for (l, wd, on) in layouts {
+                let b = if on { g.solid(p.label)? } else { g.solid(p.label_dim)? };
+                let pill_w = wd + 14.0;
+                let left = cx - total / 2.0 + x - 7.0;
+                if on {
+                    let pill = D2D1_ROUNDED_RECT { rect: D2D_RECT_F { left, top: y - 1.0, right: left + pill_w, bottom: y + 17.0 }, radiusX: 9.0, radiusY: 9.0 };
+                    let pb = g.solid(if p.dark { rgba(255, 255, 255, 0.16) } else { rgba(255, 255, 255, 0.85) })?;
+                    dc.FillRoundedRectangle(&pill, &pb);
+                }
+                dc.DrawTextLayout(v2(left + 7.0 + wd / 2.0 - 100.0, y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                x += wd + 18.0;
             }
-            dc.DrawTextLayout(v2(left + 7.0 + wd / 2.0 - 100.0, y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_NONE);
-            x += wd + 18.0;
         }
         dc.PopLayer();
     }
@@ -843,6 +863,7 @@ fn describe(data: &IDataObject, text: Option<&str>) {
         let Ok(h) = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, std::mem::size_of::<DROPDESCRIPTION>()) else { return };
         let d = GlobalLock(h) as *mut DROPDESCRIPTION;
         if d.is_null() {
+            let _ = GlobalFree(Some(h));
             return;
         }
         match text {
@@ -857,7 +878,9 @@ fn describe(data: &IDataObject, text: Option<&str>) {
         let _ = GlobalUnlock(h);
         let fmt = FORMATETC { cfFormat: cf as u16, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: -1, tymed: TYMED_HGLOBAL.0 as u32 };
         let med = STGMEDIUM { tymed: TYMED_HGLOBAL.0 as u32, u: STGMEDIUM_0 { hGlobal: h }, pUnkForRelease: std::mem::ManuallyDrop::new(None) };
-        let _ = data.SetData(&fmt, &med, true);
+        if data.SetData(&fmt, &med, true).is_err() {
+            let _ = GlobalFree(Some(h));
+        }
     }
 }
 
@@ -1026,7 +1049,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                         Some(i) => choose(i),
                         None => close(None),
                     },
-                    VK_RIGHT | VK_DOWN | VK_TAB if n > 0 => {
+                    VK_TAB if n > 0 => {
+                        let back = GetKeyState(VK_SHIFT.0 as i32) < 0;
+                        let next = if back { hot.map(|i| (i + n - 1) % n).unwrap_or(n - 1) } else { hot.map(|i| (i + 1) % n).unwrap_or(0) };
+                        with(|w| w.set_hot(Some(next)));
+                    }
+                    VK_RIGHT | VK_DOWN if n > 0 => {
                         with(|w| w.set_hot(Some(hot.map(|i| (i + 1) % n).unwrap_or(0))));
                     }
                     VK_LEFT | VK_UP if n > 0 => {

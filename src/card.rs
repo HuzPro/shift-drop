@@ -51,6 +51,7 @@ struct Card {
     glass: Option<ID2D1Bitmap1>,
     shadow: Option<ID2D1Bitmap1>,
     hover: Option<Button>,
+    mouse_inside: bool,
     shown_fraction: f32,
     palette: Palette,
     note: Option<String>,
@@ -107,6 +108,7 @@ pub fn init() -> Result<()> {
                 glass: None,
                 shadow: None,
                 hover: None,
+                mouse_inside: false,
                 shown_fraction: 0.0,
                 palette: crate::theme::palette(&Default::default()),
                 note: None,
@@ -133,6 +135,7 @@ fn show_now(job: Arc<Job>, anchor: POINT, palette: Palette) {
         c.snap = Snapshot::default();
         c.palette = palette;
         c.hover = None;
+        c.mouse_inside = false;
         c.note = None;
         c.shown_fraction = 0.0;
         c.finished_at = None;
@@ -152,7 +155,10 @@ fn show_now(job: Arc<Job>, anchor: POINT, palette: Palette) {
             c.pos = POINT { x, y };
             c.size_px = (wpx as u32, hpx as u32);
             let r = RECT { left: x, top: y, right: x + wpx, bottom: y + hpx };
-            let _ = ShowWindow(c.hwnd, SW_HIDE);
+            if IsWindowVisible(c.hwnd).as_bool() {
+                let _ = ShowWindow(c.hwnd, SW_HIDE);
+                let _ = DwmFlush();
+            }
             c.glass = gfx::capture_screen(r).and_then(|bg| gfx::frost(&bg, None, 0.0, 14.0 * c.scale, 1.7)).ok();
             let s = c.scale;
             let shadow_color = c.palette.shadow;
@@ -290,7 +296,7 @@ fn render() {
                 return None;
             }
         }
-        if let (Some(f), None, None) = (c.finished_at, c.hover, c.hiding) {
+        if let (Some(f), false, None) = (c.finished_at, c.mouse_inside, c.hiding) {
             let linger = if c.snap.failed.is_empty() { 3.2 } else { 7.0 };
             if now.duration_since(f).as_secs_f32() > linger {
                 c.hiding = Some(now);
@@ -520,10 +526,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let mut p = POINT::default();
                 let _ = GetCursorPos(&mut p);
                 let changed = with(|c| {
-                    let h = button_at(c, p).or(Some(Button::Close)).filter(|_| true);
-                    let h = if button_at(c, p).is_some() { h } else { None };
+                    let h = button_at(c, p);
                     let changed = c.hover != h;
                     c.hover = h;
+                    c.mouse_inside = true;
                     c.finished_at = c.finished_at.map(|_| Instant::now());
                     changed
                 })
@@ -537,7 +543,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             0x02A3 => {
                 // WM_MOUSELEAVE
-                with(|c| c.hover = None);
+                with(|c| {
+                    c.hover = None;
+                    c.mouse_inside = false;
+                    c.finished_at = c.finished_at.map(|_| Instant::now());
+                });
                 render();
                 LRESULT(0)
             }

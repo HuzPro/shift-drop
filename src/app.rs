@@ -226,7 +226,7 @@ fn tray_data(host: HWND) -> NOTIFYICONDATAW {
     };
     unsafe {
         let inst = GetModuleHandleW(None).unwrap_or_default();
-        nid.hIcon = LoadImageW(Some(inst.into()), PCWSTR(1 as *const u16), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR)
+        nid.hIcon = LoadImageW(Some(inst.into()), PCWSTR(1 as *const u16), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR | LR_SHARED)
             .map(|h| HICON(h.0))
             .unwrap_or_default();
     }
@@ -256,7 +256,12 @@ fn update_tray(host: HWND) {
 
 fn remove_tray(host: HWND) {
     unsafe {
-        let nid = tray_data(host);
+        let nid = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: host,
+            uID: 1,
+            ..Default::default()
+        };
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
     }
 }
@@ -286,6 +291,7 @@ fn tray_menu(host: HWND) {
         let _ = GetCursorPos(&mut p);
         let _ = SetForegroundWindow(host);
         let cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, p.x, p.y, None, host, None);
+        let _ = PostMessageW(Some(host), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(m);
         match cmd.0 as usize {
             ID_SETTINGS => crate::webui::open_settings(),
@@ -347,12 +353,21 @@ fn open_click_wheel(files: Vec<PathBuf>) {
         return;
     }
     if let Some((s, caps)) = with(|a| (a.settings.clone(), a.caps)) {
-        wheel::open(WheelKind::Convert, Mode::Click, files, &s, caps);
+        let kind = [WheelKind::Convert, WheelKind::Tools, WheelKind::Actions]
+            .into_iter()
+            .find(|&k| crate::catalog::wedges(k, &files, &caps).iter().any(|w| !s.hidden.contains(&w.id)))
+            .unwrap_or(WheelKind::Convert);
+        wheel::open(kind, Mode::Click, files, &s, caps);
     }
 }
 
 fn start_job(title: String, work: Work, files: Vec<PathBuf>, anchor: POINT) -> Option<Arc<Job>> {
-    let (prefs, palette) = with(|a| (a.settings.prefs.clone(), theme::palette(&a.settings)))?;
+    let (mut prefs, palette) = with(|a| {
+        let mut p = a.settings.prefs.clone();
+        p.output_dir = a.settings.output_dir.clone();
+        (p, theme::palette(&a.settings))
+    })?;
+    let _ = &mut prefs;
     let job = crate::jobs::start(title, work, files, prefs);
     with(|a| a.ledger.push(job.clone()));
     card::show(job.clone(), anchor, palette);
@@ -387,6 +402,9 @@ fn watch_reveal(job: Arc<Job>, _files: Vec<PathBuf>) {
 }
 
 fn on_choose(c: Choice) {
+    if c.files.is_empty() {
+        return;
+    }
     let host = host();
     match c.id {
         WedgeId::To(f) => {
@@ -426,7 +444,9 @@ fn on_choose(c: Choice) {
             }
             ActionId::Float => crate::float::add(c.files, c.anchor),
             ActionId::Zip => {
-                start_job("Compressing to ZIP".into(), Work::Zip, c.files, c.anchor);
+                if let Some(job) = start_job("Compressing to ZIP".into(), Work::Zip, c.files.clone(), c.anchor) {
+                    watch_reveal(job, c.files);
+                }
             }
         },
     }
@@ -472,6 +492,7 @@ pub fn settings_changed() {
     }
     apply_settings(&s);
     update_tray(host());
+    crate::float::refresh_theme();
 }
 
 fn raw_key(lp: LPARAM) -> Option<(u16, bool)> {
@@ -479,6 +500,9 @@ fn raw_key(lp: LPARAM) -> Option<(u16, bool)> {
         let mut size = 0u32;
         let hdr = std::mem::size_of::<RAWINPUTHEADER>() as u32;
         GetRawInputData(HRAWINPUT(lp.0 as _), RID_INPUT, None, &mut size, hdr);
+        if (size as usize) < std::mem::size_of::<RAWINPUT>() {
+            return None;
+        }
         let mut buf = vec![0u8; size as usize];
         if GetRawInputData(HRAWINPUT(lp.0 as _), RID_INPUT, Some(buf.as_mut_ptr() as _), &mut size, hdr) != size {
             return None;
@@ -541,6 +565,10 @@ unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
             WM_SETTINGS_CHANGED => {
                 settings_changed();
                 LRESULT(0)
+            }
+            WM_SETTINGCHANGE => {
+                crate::float::refresh_theme();
+                DefWindowProcW(hwnd, msg, wp, lp)
             }
             m if m == with(|a| a.taskbar_created).unwrap_or(u32::MAX) => {
                 add_tray(hwnd);

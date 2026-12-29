@@ -5,7 +5,7 @@ use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND};
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GMEM_ZEROINIT, GlobalAlloc, GlobalLock, GlobalUnlock};
@@ -13,7 +13,7 @@ use windows::Win32::System::Ole::{CF_HDROP, CF_UNICODETEXT};
 use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
-use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, DestroyMenu, GetForegroundWindow, GetClassNameW};
+use windows::Win32::UI::WindowsAndMessaging::{CreatePopupMenu, DestroyMenu, FindWindowExW, GetClassNameW, GetForegroundWindow, IsWindowVisible};
 use windows::core::{Interface, PCSTR, PCWSTR, w};
 
 fn wide(s: impl AsRef<OsStr>) -> Vec<u16> {
@@ -68,7 +68,7 @@ pub fn recycle(paths: &[PathBuf]) -> bool {
         fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI).0 as u16,
         ..Default::default()
     };
-    unsafe { SHFileOperationW(&mut op) == 0 }
+    unsafe { SHFileOperationW(&mut op) == 0 && !op.fAnyOperationsAborted.as_bool() }
 }
 
 /// Moves files with Explorer's own conflict prompts; undoable with Ctrl+Z in Explorer.
@@ -91,11 +91,24 @@ fn global(bytes: &[u8]) -> Option<HGLOBAL> {
         let h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, bytes.len()).ok()?;
         let p = GlobalLock(h) as *mut u8;
         if p.is_null() {
+            let _ = GlobalFree(Some(h));
             return None;
         }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
         let _ = GlobalUnlock(h);
         Some(h)
+    }
+}
+
+fn put_clipboard(format: u32, bytes: &[u8]) -> bool {
+    let Some(h) = global(bytes) else { return false };
+    unsafe {
+        if SetClipboardData(format, Some(HANDLE(h.0))).is_ok() {
+            true
+        } else {
+            let _ = GlobalFree(Some(h));
+            false
+        }
     }
 }
 
@@ -114,11 +127,9 @@ pub fn copy_files(paths: &[PathBuf], owner: HWND) -> bool {
             return false;
         }
         let _ = EmptyClipboard();
-        let ok = global(&bytes).map(|h| SetClipboardData(CF_HDROP.0 as u32, Some(HANDLE(h.0))).is_ok()).unwrap_or(false);
+        let ok = put_clipboard(CF_HDROP.0 as u32, &bytes);
         let effect = RegisterClipboardFormatW(w!("Preferred DropEffect"));
-        if let Some(h) = global(&1u32.to_le_bytes()) {
-            let _ = SetClipboardData(effect, Some(HANDLE(h.0)));
-        }
+        put_clipboard(effect, &1u32.to_le_bytes());
         let _ = CloseClipboard();
         ok
     }
@@ -134,7 +145,7 @@ pub fn copy_text(text: &str, owner: HWND) -> bool {
             return false;
         }
         let _ = EmptyClipboard();
-        let ok = global(&bytes).map(|h| SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(h.0))).is_ok()).unwrap_or(false);
+        let ok = put_clipboard(CF_UNICODETEXT.0 as u32, &bytes);
         let _ = CloseClipboard();
         ok
     }
@@ -225,16 +236,40 @@ pub fn explorer_selection() -> Vec<PathBuf> {
                 .and_then(|d| d.cast::<IServiceProvider>().ok())
                 .and_then(|sp| sp.QueryService::<IShellBrowser>(&SID_STopLevelBrowser).ok())
         } else if class == "CabinetWClass" {
-            let n = windows.Count().unwrap_or(0);
-            (0..n).find_map(|i| {
-                let d = windows.Item(&windows::Win32::System::Variant::VARIANT::from(i)).ok()?;
-                let wb: IWebBrowserApp = d.cast().ok()?;
-                if wb.HWND().ok()?.0 as isize != fg.0 as isize {
-                    return None;
+            // Windows 11 tabbed Explorer shares one top-level CabinetWClass HWND across tabs;
+            // match the active visible ShellTabWindowClass child against IShellBrowser::GetWindow.
+            let mut active_tab = None;
+            let mut after = None;
+            while let Ok(child) = FindWindowExW(Some(fg), after, w!("ShellTabWindowClass"), None) {
+                if child.is_invalid() {
+                    break;
                 }
-                let sp: IServiceProvider = wb.cast().ok()?;
-                sp.QueryService::<IShellBrowser>(&SID_STopLevelBrowser).ok()
-            })
+                if IsWindowVisible(child).as_bool() {
+                    active_tab = Some(child);
+                    break;
+                }
+                after = Some(child);
+            }
+            let n = windows.Count().unwrap_or(0);
+            let mut fallback = None;
+            let mut exact = None;
+            for i in 0..n {
+                let Ok(d) = windows.Item(&windows::Win32::System::Variant::VARIANT::from(i)) else { continue };
+                let Ok(wb) = d.cast::<IWebBrowserApp>() else { continue };
+                if wb.HWND().ok().map(|h| h.0 as isize) != Some(fg.0 as isize) {
+                    continue;
+                }
+                let Ok(sp) = wb.cast::<IServiceProvider>() else { continue };
+                let Ok(sb) = sp.QueryService::<IShellBrowser>(&SID_STopLevelBrowser) else { continue };
+                if active_tab.is_some_and(|tab| sb.GetWindow().ok() == Some(tab)) {
+                    exact = Some(sb);
+                    break;
+                }
+                if fallback.is_none() {
+                    fallback = Some(sb);
+                }
+            }
+            exact.or(fallback)
         } else {
             None
         };

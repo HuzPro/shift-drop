@@ -152,6 +152,9 @@ pub fn render_page(input: &Path, page: u32, max_side: u32) -> OpResult<PathBuf> 
     let written = write_png(&img, &tmp, CompressionType::Fast).and_then(|_| Ok(fs::rename(&tmp, &out)?));
     if written.is_err() {
         let _ = fs::remove_file(&tmp);
+        if out.is_file() {
+            return Ok(out);
+        }
     }
     written.map(|_| out)
 }
@@ -409,14 +412,14 @@ fn to_images(lib: &Pdfium, input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outp
     if n == 1 {
         let page = get_page(&doc, 0)?;
         let img = render(&page, dpi_scale(&page, dpi))?;
-        let out = Pending::new(converted(input, to.ext()))?;
+        let out = Pending::new(ctx.dest(converted(input, to.ext())))?;
         write_image(img, to, out.tmp(), ctx)?;
         ctx.check()?;
         return Ok(vec![out.commit()?]);
     }
     let stem = stem_ext(input).0;
     let digits = n.to_string().len().max(2);
-    let dir = PendingDir::claim(&folder_for(input, "Pages"))?;
+    let dir = PendingDir::claim(&ctx.dest(folder_for(input, "Pages")))?;
     for (i, page) in doc.pages().iter().enumerate() {
         ctx.check()?;
         let img = render(&page, dpi_scale(&page, dpi))?;
@@ -447,7 +450,7 @@ fn to_text(lib: &Pdfium, input: &Path, to: Format, ctx: &Ctx) -> OpResult<Output
         return Err(bad("This PDF has no text layer."));
     }
     let body = if to == Format::Md { markdown(&pages) } else { pages.join("\n\u{c}\n").replace('\n', "\r\n") + "\r\n" };
-    let out = Pending::new(converted(input, to.ext()))?;
+    let out = Pending::new(ctx.dest(converted(input, to.ext())))?;
     fs::write(out.tmp(), body)?;
     Ok(vec![out.commit()?])
 }
@@ -522,7 +525,7 @@ fn split(lib: &Pdfium, input: &Path, how: &tools::Split, ctx: &Ctx) -> OpResult<
     }
     let stem = stem_ext(input).0;
     let digits = starts.len().to_string().len().max(2);
-    let dir = PendingDir::claim(&folder_for(input, "Pages"))?;
+    let dir = PendingDir::claim(&ctx.dest(folder_for(input, "Pages")))?;
     for (i, &from) in starts.iter().enumerate() {
         ctx.check()?;
         let to = starts.get(i + 1).copied().unwrap_or(n) - 1;
@@ -578,7 +581,7 @@ fn organize(lib: &Pdfium, input: &Path, pages: &[PageRef], ctx: &Ctx) -> OpResul
             page.set_rotation(rotation(turns));
         }
     }
-    let pending = Pending::new(suffixed(input, "Organized", "pdf"))?;
+    let pending = Pending::new(ctx.dest(suffixed(input, "Organized", "pdf")))?;
     out.save_to_file(pending.tmp()).map_err(failed)?;
     Ok(vec![pending.commit()?])
 }
@@ -598,7 +601,7 @@ fn merge(lib: &Pdfium, files: &[PathBuf], ctx: &Ctx) -> OpResult<Outputs> {
         out.pages_mut().append(&src).map_err(failed)?;
         ctx.progress.set((i + 1) as f32 / (files.len() + 1) as f32);
     }
-    let pending = Pending::new(suffixed(&files[0], "Merged", "pdf"))?;
+    let pending = Pending::new(ctx.dest(suffixed(&files[0], "Merged", "pdf")))?;
     out.save_to_file(pending.tmp()).map_err(failed)?;
     Ok(vec![pending.commit()?])
 }
@@ -688,7 +691,7 @@ fn metadata(lib: &Pdfium, input: &Path, m: &tools::Metadata, ctx: &Ctx) -> OpRes
         "Edited"
     };
     doc.prune_objects();
-    Ok(vec![save_checked(lib, doc, suffixed(input, suffix, "pdf"))?])
+    Ok(vec![save_checked(lib, doc, ctx.dest(suffixed(input, suffix, "pdf")))?])
 }
 
 const LADDER: [(f64, u8); 4] = [(200.0, 85), (150.0, 70), (100.0, 50), (72.0, 40)];
@@ -721,7 +724,7 @@ fn compress(lib: &Pdfium, input: &Path, c: &tools::Compress, ctx: &Ctx) -> OpRes
     if best.len() as f64 > size as f64 * 0.98 {
         return Err(bad("This PDF is already as small as it gets."));
     }
-    Ok(vec![commit_checked(lib, &best, base.get_pages().len(), suffixed(input, "Compressed", "pdf"))?])
+    Ok(vec![commit_checked(lib, &best, base.get_pages().len(), ctx.dest(suffixed(input, "Compressed", "pdf")))?])
 }
 
 type Matrix = [f64; 6];
@@ -971,7 +974,7 @@ fn redact(lib: &Pdfium, input: &Path, r: &tools::RedactPdf, ctx: &Ctx) -> OpResu
     }
     doc.prune_objects();
     ctx.check()?;
-    let out = save_checked(lib, doc, suffixed(input, "Redacted", "pdf"))?;
+    let out = save_checked(lib, doc, ctx.dest(suffixed(input, "Redacted", "pdf")))?;
     ctx.progress.set(1.0);
     Ok(vec![out])
 }

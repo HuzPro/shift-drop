@@ -2,11 +2,20 @@
 //! worker thread; returns JSON or a user-facing error sentence.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};
 
 use crate::ops::{Ctx, OpError, Tracker};
 use crate::{image, media, pdf};
+
+struct TempDir(PathBuf);
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 
 fn arg_path(args: &[Value], i: usize) -> Result<PathBuf, String> {
     args.get(i).and_then(|v| v.as_str()).map(PathBuf::from).ok_or_else(|| "Missing file".to_string())
@@ -27,18 +36,20 @@ fn ok<T: serde::Serialize>(r: Result<T, OpError>) -> Result<Value, String> {
 /// Runs a tool on a scratch copy of `input` and reports the result's size, for the compress
 /// windows' "about 1.2 MB" estimate.
 fn estimate(params: Value, input: &Path) -> Result<Value, String> {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
     let p: crate::tools::Params = serde_json::from_value(params).map_err(|e| e.to_string())?;
-    let dir = std::env::temp_dir().join("ShiftDrop").join(format!("estimate-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let copy = dir.join(input.file_name().unwrap_or_default());
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = TempDir(std::env::temp_dir().join("ShiftDrop").join(format!("estimate-{}-{n}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&dir.0);
+    std::fs::create_dir_all(&dir.0).map_err(|e| e.to_string())?;
+    let copy = dir.0.join(input.file_name().unwrap_or_default());
     std::fs::copy(input, &copy).map_err(|e| e.to_string())?;
-    let prefs = crate::settings::Settings::load().prefs;
+    let mut prefs = crate::settings::Settings::load().prefs;
+    prefs.output_dir = None;
     let t = Tracker::default();
     let ctx = Ctx { progress: &t, prefs: &prefs };
     let r = crate::run::tool(crate::catalog::ToolId::Compress, &[copy], &p, &ctx);
     let size = r.as_ref().ok().and_then(|o| o.first()).and_then(|f| std::fs::metadata(f).ok()).map(|m| m.len());
-    let _ = std::fs::remove_dir_all(&dir);
     match (r, size) {
         (Ok(_), Some(s)) => Ok(json!(s)),
         (Err(e), _) => Err(e.to_string()),
@@ -95,9 +106,22 @@ mod tests {
         ::image::ImageEncoder::write_image(::image::codecs::png::PngEncoder::new(&mut buf), &px, w, h, ::image::ExtendedColorType::Rgba8).unwrap();
         std::fs::write(&png, &buf).unwrap();
         let params = serde_json::json!({ "tool": "compress", "squeeze": { "mode": "level", "level": "Medium" }, "max_side": null, "format": null });
-        let r = call("estimate", &[params, json!(png)]);
+        let r = call("estimate", &[params.clone(), json!(png)]);
         assert!(r.is_ok(), "{r:?}");
         assert!(r.unwrap().as_u64().unwrap() > 0);
+        // Concurrent estimates must not race on a shared temp folder.
+        let results: Vec<_> = std::thread::scope(|s| {
+            (0..4)
+                .map(|_| {
+                    let (params, png) = (params.clone(), png.clone());
+                    s.spawn(move || call("estimate", &[params, json!(png)]))
+                })
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .collect()
+        });
+        assert!(results.iter().all(|r| r.as_ref().is_ok_and(|v| v.as_u64().unwrap_or(0) > 0)), "{results:?}");
     }
 
 }

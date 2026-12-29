@@ -241,6 +241,15 @@ fn start_env() {
         if let Err(e) = r {
             crate::log::write(&format!("WebView2 environment: {e}"));
             ENV_STARTED.with(|s| *s.borrow_mut() = false);
+            for h in PENDING.with(|p| std::mem::take(&mut *p.borrow_mut())) {
+                let _ = DestroyWindow(h);
+            }
+            MessageBoxW(
+                None,
+                w!("ShiftDrop needs the Microsoft Edge WebView2 Runtime for this window. Install it from microsoft.com/edge/webview2 and try again."),
+                w!("ShiftDrop"),
+                MB_ICONWARNING,
+            );
         }
     }
 }
@@ -515,6 +524,11 @@ fn on_message(hwnd: HWND, m: Value) {
         }
         "tour" => open_welcome(),
         "open_settings" => open_settings(),
+        "copy_text" => {
+            if let Some(text) = m["text"].as_str() {
+                crate::shell::copy_text(text, hwnd);
+            }
+        }
         "welcome_done" => {
             crate::shell::set_start_with_windows(m["startup"].as_bool().unwrap_or(true));
             let mut s = crate::app::settings();

@@ -325,7 +325,7 @@ fn compress_video(
     if let Some((w, h)) = fit(v.width, v.height, short, max_side) {
         job.vf.push(format!("scale={w}:{h}"));
     }
-    let out = Pending::new(suffixed(input, "Compressed", &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Compressed", &ext)))?;
     if target.is_some() {
         job.span = (0.0, 0.5);
     }
@@ -387,7 +387,7 @@ fn compress_audio(input: &Path, info: &Info, level: Level, target: Option<u64>, 
             }
         }
     };
-    let out = Pending::new(suffixed(input, "Compressed", &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Compressed", &ext)))?;
     let run = |kbps: u32, span: (f32, f32)| {
         let mut x = Args::default();
         x.input(input);
@@ -432,7 +432,7 @@ fn compress_gif(
         (None, Level::Medium) => vec![(64, 12.0, 0.8)],
         (None, Level::Strong) => vec![(32, 10.0, 0.6)],
     };
-    let out = Pending::new(suffixed(input, "Compressed", "gif"))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Compressed", "gif")))?;
     for (colors, fps, share) in looks {
         let look = GifLook { fps, width: (base * share).round() as u32, colors, dither: "bayer:bayer_scale=3" };
         gif(input, info, v, &look, out.tmp(), ctx)?;
@@ -476,7 +476,7 @@ fn trim(input: &Path, info: &Info, t: &Trim, ctx: &Ctx) -> OpResult<Outputs> {
         span = (0.3, 1.0);
     }
     let ext = out_ext(input, info);
-    let out = Pending::new(suffixed(input, "Trimmed", &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Trimmed", &ext)))?;
     cut(input, info, &ext, range, out.tmp(), span, ctx)?;
     Ok(vec![out.commit()?])
 }
@@ -546,7 +546,7 @@ fn crop(input: &Path, info: &Info, c: &CropVideo, ctx: &Ctx) -> OpResult<Outputs
     let mut job = Job::new(info);
     job.vf.push(format!("crop={w}:{h}:{x}:{y}"));
     job.copy_audio = true;
-    let out = Pending::new(suffixed(input, "Cropped", &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Cropped", &ext)))?;
     encode(input, info, &ext, &job, out.tmp(), ctx)?;
     Ok(vec![out.commit()?])
 }
@@ -580,7 +580,7 @@ fn speed(input: &Path, info: &Info, s: &Speed, ctx: &Ctx) -> OpResult<Outputs> {
         });
     }
     job.out_dur = info.duration / f;
-    let out = Pending::new(suffixed(input, &label, &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, &label, &ext)))?;
     encode(input, info, &ext, &job, out.tmp(), ctx)?;
     Ok(vec![out.commit()?])
 }
@@ -591,7 +591,7 @@ fn mute(input: &Path, info: &Info, ctx: &Ctx) -> OpResult<Outputs> {
         return Err(bad("This video has no sound to remove."));
     }
     let ext = stem_ext(input).1;
-    let out = Pending::new(suffixed(input, "Muted", &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Muted", &ext)))?;
     let mut x = Args::default();
     x.input(input);
     for s in info.streams.iter().filter(|s| !matches!(s.kind.as_str(), "audio" | "data")) {
@@ -656,11 +656,11 @@ fn snapshot(input: &Path, info: &Info, s: &Snapshot, ctx: &Ctx) -> OpResult<Outp
     let v = info.video().ok_or_else(no_video)?;
     let times = snapshot_times(&s.times, s.every, info.duration)?;
     if let [t] = times[..] {
-        let out = Pending::new(suffixed(input, "Snapshot", "png"))?;
+        let out = Pending::new(ctx.dest(suffixed(input, "Snapshot", "png")))?;
         grab(input, v, t, None, out.tmp(), ctx, (0.0, 1.0))?;
         return Ok(vec![out.commit()?]);
     }
-    let dir = PendingDir::claim(&folder_for(input, "Snapshots"))?;
+    let dir = PendingDir::claim(&ctx.dest(folder_for(input, "Snapshots")))?;
     let stem = stem_ext(input).0;
     let n = times.len();
     let width = n.to_string().len().max(2);
@@ -700,7 +700,7 @@ fn split(input: &Path, info: &Info, s: &Split, ctx: &Ctx) -> OpResult<Outputs> {
     edges.push(info.duration);
     let ext = out_ext(input, info);
     let stem = stem_ext(input).0;
-    let dir = PendingDir::claim(&folder_for(input, "Clips"))?;
+    let dir = PendingDir::claim(&ctx.dest(folder_for(input, "Clips")))?;
     let n = edges.len() - 1;
     let width = n.to_string().len().max(2);
     for i in 0..n {
@@ -766,7 +766,7 @@ fn join(files: &[PathBuf], ctx: &Ctx) -> OpResult<Outputs> {
             pads += &format!("[v{i}][a{i}]");
         }
         graph += &format!("{pads}concat=n={}:v=1:a=1[v][a]", files.len());
-        let out = Pending::new(suffixed(&files[0], "Joined", "mp4"))?;
+        let out = Pending::new(ctx.dest(suffixed(&files[0], "Joined", "mp4")))?;
         let px = w as f64 * h as f64 * fps;
         ff::first_ok(ff::video_encoders(VCodec::H264, ctx.prefs.video_hw), |enc| {
             let mut y = x.clone();
@@ -792,7 +792,7 @@ fn join(files: &[PathBuf], ctx: &Ctx) -> OpResult<Outputs> {
     audio_args(&mut x, 0, codec, kbps, a0);
     keep_tags_and_cover(&mut x, &infos[0], a0, &ext);
     container_opts(&mut x, &ext);
-    let out = Pending::new(suffixed(&files[0], "Joined", &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(&files[0], "Joined", &ext)))?;
     ff::run(x.a(out.tmp()), ctx, total, (0.0, 1.0))?;
     Ok(vec![out.commit()?])
 }
@@ -853,7 +853,7 @@ fn redact(input: &Path, info: &Info, r: &RedactVideo, ctx: &Ctx) -> OpResult<Out
     let mut job = Job::new(info);
     job.complex = Some(g);
     job.copy_audio = true;
-    let out = Pending::new(suffixed(input, "Redacted", &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Redacted", &ext)))?;
     encode(input, info, &ext, &job, out.tmp(), ctx)?;
     Ok(vec![out.commit()?])
 }
@@ -867,7 +867,7 @@ fn is_location(key: &str) -> bool {
 fn metadata(input: &Path, info: &Info, m: &Metadata, ctx: &Ctx) -> OpResult<Outputs> {
     let ext = stem_ext(input).1;
     let strip = m.strip_all || (!m.strip_location && m.set.is_empty());
-    let out = Pending::new(suffixed(input, if strip { "No Metadata" } else { "Edited" }, &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, if strip { "No Metadata" } else { "Edited" }, &ext)))?;
     let mut x = Args::default();
     x.input(input);
     // data tracks (GPS, telemetry) are dropped: most containers can't take them back anyway
@@ -917,7 +917,7 @@ fn audio_tool(input: &Path, info: &Info, suffix: &str, af: String, span: (f32, f
     job.copy_video = true;
     job.af = Some(af);
     job.span = span;
-    let out = Pending::new(suffixed(input, suffix, &ext))?;
+    let out = Pending::new(ctx.dest(suffixed(input, suffix, &ext)))?;
     encode(input, info, &ext, &job, out.tmp(), ctx)?;
     Ok(vec![out.commit()?])
 }
@@ -1056,7 +1056,7 @@ fn visualize(input: &Path, info: &Info, p: &Visualize, ctx: &Ctx) -> OpResult<Ou
             hex(wave)
         );
         x.all(["-filter_complex", &graph, "-map", "[v]", "-frames:v", "1", "-update", "1"]);
-        let out = Pending::new(suffixed(input, "Waveform", "png"))?;
+        let out = Pending::new(ctx.dest(suffixed(input, "Waveform", "png")))?;
         ff::run(x.a(out.tmp()), ctx, info.duration, (0.0, 1.0))?;
         return Ok(vec![out.commit()?]);
     }
@@ -1065,7 +1065,7 @@ fn visualize(input: &Path, info: &Info, p: &Visualize, ctx: &Ctx) -> OpResult<Ou
         a.index,
         hex(wave)
     );
-    let out = Pending::new(suffixed(input, "Visualizer", "mp4"))?;
+    let out = Pending::new(ctx.dest(suffixed(input, "Visualizer", "mp4")))?;
     let px = w as f64 * h as f64 * 30.0;
     ff::first_ok(ff::video_encoders(VCodec::H264, ctx.prefs.video_hw), |enc| {
         let mut y = x.clone();

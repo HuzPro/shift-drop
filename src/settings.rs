@@ -26,6 +26,9 @@ pub struct Prefs {
     pub mp3_kbps: u32,
     pub aac_kbps: u32,
     pub opus_kbps: u32,
+    /// Runtime copy of `Settings.output_dir` for worker jobs (`None` = beside the original).
+    #[serde(skip)]
+    pub output_dir: Option<PathBuf>,
 }
 
 impl Default for Prefs {
@@ -43,6 +46,7 @@ impl Default for Prefs {
             mp3_kbps: 256,
             aac_kbps: 256,
             opus_kbps: 160,
+            output_dir: None,
         }
     }
 }

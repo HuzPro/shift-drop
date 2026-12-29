@@ -20,18 +20,18 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
     let text = read_text(input)?;
     ctx.check()?;
     let dir = input.parent().unwrap_or(Path::new("."));
-    let write = |s: String| produce(input, to, |tmp| Ok(fs::write(tmp, s)?));
+    let write = |s: String| produce(input, to, ctx, |tmp| Ok(fs::write(tmp, s)?));
     match (kind_of_ext(&ext), to) {
         (Kind::Csv, Format::Csv | Format::Tsv) => write(write_delimited(&read_rows(&text, &ext), to)),
         (Kind::Csv, Format::Xlsx | Format::Ods | Format::Pdf) => {
             let rows = read_rows(&text, &ext);
-            produce(input, to, |tmp| office::sheet_from_rows(rows, &stem, to, tmp, ctx))
+            produce(input, to, ctx, |tmp| office::sheet_from_rows(rows, &stem, to, tmp, ctx))
         }
         (Kind::Subtitle, Format::Srt | Format::Vtt | Format::Txt) => write(write_subtitles(&parse_subtitles(&text)?, to)),
         (Kind::Markdown, Format::Html) => write(markdown_page(&text, &stem, None)),
         (Kind::Markdown, Format::Pdf) => {
             let page = markdown_page(&text, &stem, Some((dir, &mut |p: &Path| file_url(p))));
-            produce(input, to, |tmp| html_to_pdf(Page::Markup(&page), tmp, ctx))
+            produce(input, to, ctx, |tmp| html_to_pdf(Page::Markup(&page), tmp, ctx))
         }
         (Kind::Markdown, Format::Txt) => write(crlf(&markdown_to_text(&text))),
         (Kind::Markdown, Format::Docx) => {
@@ -45,25 +45,25 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
                 name
             };
             let page = markdown_page(&text, &stem, Some((dir, &mut copy)));
-            produce(input, to, |tmp| docx_from_markup(&page, &scratch, tmp, ctx))
+            produce(input, to, ctx, |tmp| docx_from_markup(&page, &scratch, tmp, ctx))
         }
-        (Kind::Html, Format::Pdf) => produce(input, to, |tmp| html_to_pdf(Page::File(input), tmp, ctx)),
+        (Kind::Html, Format::Pdf) => produce(input, to, ctx, |tmp| html_to_pdf(Page::File(input), tmp, ctx)),
         (Kind::Html, Format::Md) => write(html_to_markdown(&text)),
         (Kind::Html, Format::Txt) => write(crlf(&markdown_to_text(&html_to_markdown(&text)))),
-        (Kind::Html, Format::Docx) => produce(input, to, |tmp| office::html_to_docx(input, tmp, ctx)),
-        (Kind::Text, Format::Pdf) => produce(input, to, |tmp| html_to_pdf(Page::Markup(&text_page(&text, &stem, true)), tmp, ctx)),
+        (Kind::Html, Format::Docx) => produce(input, to, ctx, |tmp| office::html_to_docx(input, tmp, ctx)),
+        (Kind::Text, Format::Pdf) => produce(input, to, ctx, |tmp| html_to_pdf(Page::Markup(&text_page(&text, &stem, true)), tmp, ctx)),
         (Kind::Text, Format::Md) => write(text_to_markdown(&text)),
         (Kind::Text, Format::Html) => write(text_page(&text, &stem, false)),
         (Kind::Text, Format::Docx) => {
             let scratch = office::Scratch::new()?;
-            produce(input, to, |tmp| docx_from_markup(&text_page(&text, &stem, false), &scratch, tmp, ctx))
+            produce(input, to, ctx, |tmp| docx_from_markup(&text_page(&text, &stem, false), &scratch, tmp, ctx))
         }
         _ => Err(OpError::Unsupported(format!("ShiftDrop can't turn this file into {}.", to.label()))),
     }
 }
 
-fn produce(input: &Path, to: Format, make: impl FnOnce(&Path) -> OpResult<()>) -> OpResult<Outputs> {
-    let p = Pending::new(converted(input, to.ext()))?;
+fn produce(input: &Path, to: Format, ctx: &Ctx, make: impl FnOnce(&Path) -> OpResult<()>) -> OpResult<Outputs> {
+    let p = Pending::new(ctx.dest(converted(input, to.ext())))?;
     make(p.tmp())?;
     Ok(vec![p.commit()?])
 }

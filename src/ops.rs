@@ -86,6 +86,16 @@ impl Ctx<'_> {
     pub fn check(&self) -> OpResult<()> {
         if self.progress.cancelled() { Err(OpError::Cancelled) } else { Ok(()) }
     }
+
+    /// Places a desired output path in `prefs.output_dir` when set, otherwise beside the original.
+    pub fn dest(&self, want: PathBuf) -> PathBuf {
+        crate::naming::place(want, self.prefs.output_dir.as_deref())
+    }
+
+    /// Like `dest`, and also shortens the stem so the whole path stays under MAX_PATH.
+    pub fn dest_fit(&self, want: PathBuf, keep: usize) -> PathBuf {
+        crate::naming::fit_path(self.dest(want), keep)
+    }
 }
 
 /// What a finished operation produced, newest first in the undo log.

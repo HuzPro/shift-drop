@@ -9,13 +9,14 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, POINTL, RECT, SIZ
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
+use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::Graphics::Gdi::{DeleteObject, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint};
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IDataObject};
 use windows::Win32::System::Ole::*;
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
-use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Ref, Result, implement, w};
@@ -134,13 +135,47 @@ fn height(n: usize) -> f32 {
     HEAD + TILE * n.clamp(1, MAX) as f32 + FOOT
 }
 
+fn scale_at(p: POINT) -> (f32, RECT) {
+    unsafe {
+        let mon = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        let (mut dx, mut dy) = (96u32, 96u32);
+        let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let _ = GetMonitorInfoW(mon, &mut mi);
+        (dx as f32 / 96.0, mi.rcWork)
+    }
+}
+
+/// Refreshes the shelf's theme and backdrop when appearance settings or Windows theme change.
+pub fn refresh_theme() {
+    let palette = crate::theme::palette(&crate::app::settings());
+    let hwnd = with(|s| {
+        s.palette = palette;
+        if s.shown.is_some() {
+            refresh_glass(s);
+            Some(s.hwnd)
+        } else {
+            None
+        }
+    })
+    .flatten();
+    if let Some(h) = hwnd {
+        unsafe {
+            let _ = PostMessageW(Some(h), WM_FRAME, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
 /// Adds files and shows the shelf on the right edge of the screen near `anchor`.
 pub fn add(files: Vec<PathBuf>, anchor: POINT) {
     let palette = crate::theme::palette(&crate::app::settings());
     let hwnd = with(|s| {
         s.palette = palette;
+        if s.shown.is_none() {
+            s.scale = scale_at(anchor).0;
+        }
         for f in files {
-            if s.items.iter().any(|i| i.path == f) {
+            if s.items.iter().any(|i| i.path.to_string_lossy().eq_ignore_ascii_case(&f.to_string_lossy())) {
                 continue;
             }
             let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -166,23 +201,31 @@ pub fn add(files: Vec<PathBuf>, anchor: POINT) {
 }
 
 fn place(s: &mut Shelf, anchor: POINT) {
-    unsafe {
-        let mon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
-        let (mut dx, mut dy) = (96u32, 96u32);
-        let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
-        s.scale = dx as f32 / 96.0;
-        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let _ = GetMonitorInfoW(mon, &mut mi);
-        let wpx = ((W + 2.0 * M) * s.scale) as i32;
-        let hpx = ((height(s.items.len()) + 2.0 * M) * s.scale) as i32;
-        let work = mi.rcWork;
-        s.pos = POINT { x: work.right - wpx + (6.0 * s.scale) as i32, y: work.top + (work.bottom - work.top - hpx) / 2 };
-        s.shown = Some(Instant::now());
-        refresh_glass(s);
-    }
+    let (scale, work) = scale_at(anchor);
+    s.scale = scale;
+    let wpx = ((W + 2.0 * M) * s.scale) as i32;
+    let hpx = ((height(s.items.len()) + 2.0 * M) * s.scale) as i32;
+    s.pos = POINT { x: work.right - wpx + (6.0 * s.scale) as i32, y: work.top + (work.bottom - work.top - hpx) / 2 };
+    s.shown = Some(Instant::now());
+    refresh_glass(s);
 }
 
 fn resize(s: &mut Shelf) {
+    let (w0, h0) = size_px(s);
+    let mid = POINT { x: s.pos.x + w0 as i32 / 2, y: s.pos.y + h0 as i32 / 2 };
+    let (scale, work) = scale_at(mid);
+    if (scale - s.scale).abs() > 0.01 {
+        s.scale = scale;
+        let px = (48.0 * s.scale.max(1.0)) as i32;
+        for it in &mut s.items {
+            it.icon = icon_for(&it.path, px);
+        }
+    }
+    let (wpx, hpx) = size_px(s);
+    let max_x = (work.right - wpx as i32 + (6.0 * s.scale) as i32).max(work.left);
+    let max_y = (work.bottom - hpx as i32).max(work.top);
+    s.pos.x = s.pos.x.clamp(work.left - (6.0 * s.scale) as i32, max_x);
+    s.pos.y = s.pos.y.clamp(work.top, max_y);
     refresh_glass(s);
 }
 
@@ -197,6 +240,7 @@ fn refresh_glass(s: &mut Shelf) {
         let visible = IsWindowVisible(s.hwnd).as_bool();
         if visible {
             let _ = ShowWindow(s.hwnd, SW_HIDE);
+            let _ = DwmFlush();
         }
         let r = RECT { left: s.pos.x, top: s.pos.y, right: s.pos.x + w as i32, bottom: s.pos.y + h as i32 };
         s.glass = gfx::capture_screen(r).and_then(|bg| gfx::frost(&bg, None, 0.0, 16.0 * s.scale, 1.6)).ok();
@@ -265,13 +309,19 @@ fn render() {
         if s.shown.is_none() {
             return;
         }
+        let before = s.items.len();
         s.items.retain(|i| i.path.exists());
         if s.items.is_empty() {
             s.shown = None;
+            s.glass = None;
+            s.shadow = None;
             unsafe {
                 let _ = ShowWindow(s.hwnd, SW_HIDE);
             }
             return;
+        }
+        if s.items.len() != before {
+            resize(s);
         }
         let (w, h) = size_px(s);
         let (pos, scale) = (s.pos, s.scale);
@@ -305,8 +355,9 @@ fn draw(g: &Gfx, s: &Shelf) -> Result<()> {
             layerOptions: D2D1_LAYER_OPTIONS1_NONE,
         };
         dc.PushLayer(&layer, None);
-        if let Some(gl) = &s.glass {
-            dc.DrawBitmap(gl, Some(&full), 1.0, D2D1_INTERPOLATION_MODE_LINEAR, None, None);
+        match &s.glass {
+            Some(gl) => dc.DrawBitmap(gl, Some(&full), 1.0, D2D1_INTERPOLATION_MODE_LINEAR, None, None),
+            None => dc.FillRectangle(&full, &g.solid(if p.dark { rgba(30, 30, 34, 0.94) } else { rgba(246, 244, 242, 0.96) })?),
         }
         let tint = if p.dark { rgba(22, 22, 26, 0.62) } else { rgba(255, 255, 255, 0.62) };
         dc.FillRectangle(&full, &g.solid(tint)?);
@@ -481,7 +532,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 let mut tme = TRACKMOUSEEVENT { cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
                 let _ = TrackMouseEvent(&mut tme);
                 match start {
-                    Some((_, Some(paths))) => drag_out(paths),
+                    Some((_, Some(paths))) => {
+                        if GetCapture() == hwnd {
+                            let _ = ReleaseCapture();
+                        }
+                        drag_out(paths);
+                    }
                     Some((true, None)) => render(),
                     _ => {}
                 }
@@ -492,23 +548,31 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 render();
                 LRESULT(0)
             }
+            WM_CAPTURECHANGED => {
+                with(|s| s.press = None);
+                LRESULT(0)
+            }
             WM_LBUTTONDOWN => {
                 let mut pt = POINT::default();
                 let _ = GetCursorPos(&mut pt);
                 let spot = with(|s| spot_at(s, pt)).flatten();
                 match spot {
                     Some(Spot::Grip) => {
-                        let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
+                        let _ = ReleaseCapture();
                         SendMessageW(hwnd, WM_NCLBUTTONDOWN, Some(WPARAM(HTCAPTION as usize)), Some(LPARAM(0)));
                     }
                     Some(sp @ (Spot::Tile(_) | Spot::All)) => {
                         with(|s| s.press = Some((sp, pt)));
+                        SetCapture(hwnd);
                     }
                     _ => {}
                 }
                 LRESULT(0)
             }
             WM_LBUTTONUP => {
+                if GetCapture() == hwnd {
+                    let _ = ReleaseCapture();
+                }
                 let mut pt = POINT::default();
                 let _ = GetCursorPos(&mut pt);
                 let spot = with(|s| {
@@ -554,7 +618,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             WM_TIMER => {
                 let _ = KillTimer(Some(hwnd), 1);
-                with(refresh_glass);
+                with(resize);
                 render();
                 LRESULT(0)
             }

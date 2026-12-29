@@ -38,7 +38,7 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
         return Err(OpError::Unsupported(format!("Archives can't become {}.", to.label())));
     }
     if input.is_dir() {
-        let want = beside(input, to.ext());
+        let want = ctx.dest(beside(input, to.ext()));
         return Ok(vec![pack(&walk(&[input.to_path_buf()])?, to, want, ctx, (0.0, 1.0))?]);
     }
     if to.matches_ext(&stem_ext(input).1) {
@@ -48,7 +48,7 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
     unpack(input, stage.path(), &Ctx { progress: &Span { ctx, from: 0.0, to: 0.5 }, prefs: ctx.prefs })?;
     let mut roots: Vec<PathBuf> = fs::read_dir(stage.path())?.map(|e| e.map(|e| e.path())).collect::<io::Result<_>>()?;
     roots.sort();
-    Ok(vec![pack(&walk(&roots)?, to, converted(input, to.ext()), ctx, (0.5, 1.0))?])
+    Ok(vec![pack(&walk(&roots)?, to, ctx.dest(converted(input, to.ext())), ctx, (0.5, 1.0))?])
 }
 
 pub fn tool(tool: ToolId, inputs: &[PathBuf], _params: &Params, ctx: &Ctx) -> OpResult<Outputs> {
@@ -69,7 +69,7 @@ pub fn zip_files(files: &[PathBuf], ctx: &Ctx) -> OpResult<Outputs> {
             first.with_file_name(format!("{stem} and {} more.zip", n - 1))
         }
     };
-    Ok(vec![pack(&walk(files)?, Format::Zip, want, ctx, (0.0, 1.0))?])
+    Ok(vec![pack(&walk(files)?, Format::Zip, ctx.dest(want), ctx, (0.0, 1.0))?])
 }
 
 fn file_name(p: &Path) -> String {
@@ -84,11 +84,11 @@ fn beside(input: &Path, ext: &str) -> PathBuf {
 fn extract(input: &Path, ctx: &Ctx) -> OpResult<Outputs> {
     let fmt = sniff(input)?;
     if matches!(fmt, Fmt::Gz | Fmt::Bz2 | Fmt::Xz) && !holds_tar(input, fmt)? {
-        let out = Pending::new(input.with_file_name(single_name(input)?))?;
+        let out = Pending::new(ctx.dest(input.with_file_name(single_name(input)?)))?;
         decompress_one(input, fmt, out.tmp(), ctx)?;
         return Ok(vec![out.commit()?]);
     }
-    let dir = PendingDir::claim(&input.with_file_name(stem_ext(input).0))?;
+    let dir = PendingDir::claim(&ctx.dest(input.with_file_name(stem_ext(input).0)))?;
     unpack(input, dir.path(), ctx)?;
     Ok(vec![dir.keep()])
 }
@@ -333,7 +333,7 @@ fn unzip(input: &Path, dest: &Path, ctx: &Ctx, dirs: &mut Vec<(PathBuf, SystemTi
             _ => None,
         });
         let mtime = ut.map(|s| UNIX_EPOCH + Duration::from_secs(s as u64)).or_else(|| f.last_modified().and_then(from_dos));
-        meter.total += f.size();
+        meter.total = meter.total.saturating_add(f.size());
         plan.push((i, safe_path(&f.name().map_err(zip_err)?)?, f.is_dir(), mtime));
     }
     for (i, rel, is_dir, mtime) in plan {

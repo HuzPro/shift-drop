@@ -6,6 +6,7 @@ use std::sync::{Mutex, OnceLock};
 use ort::environment::Environment;
 use ort::ep;
 use ort::session::Session;
+use ort::session::builder::GraphOptimizationLevel;
 use ort::value::Tensor;
 use windows::Win32::Graphics::Imaging::GUID_WICPixelFormat8bppGray;
 
@@ -46,15 +47,23 @@ fn env() -> OpResult<&'static Environment> {
 
 fn session(gpu: bool) -> OpResult<Session> {
     let model = deps::cutout_model().ok_or_else(|| OpError::Unsupported("The background-removal model is missing. Reinstall ShiftDrop.".into()))?;
-    let mut b = Session::builder(env()?).map_err(failed)?;
+    let mut b = Session::builder(env()?)
+        .map_err(failed)?
+        .with_optimization_level(GraphOptimizationLevel::Level1)
+        .map_err(failed)?
+        .with_prepacking(false)
+        .map_err(failed)?
+        .with_parallel_execution(false)
+        .map_err(failed)?;
     if gpu {
         b = b
             .with_execution_providers([ep::DirectML::default().build().error_on_failure()])
             .map_err(failed)?
             .with_memory_pattern(false)
-            .map_err(failed)?
-            .with_parallel_execution(false)
             .map_err(failed)?;
+    } else {
+        let threads = std::thread::available_parallelism().map(|n| n.get().clamp(1, 4)).unwrap_or(4);
+        b = b.with_intra_threads(threads).map_err(failed)?.with_inter_threads(1).map_err(failed)?;
     }
     b.commit_from_file(model).map_err(failed)
 }
@@ -94,11 +103,19 @@ fn infer(input: &[f32]) -> OpResult<Vec<u8>> {
     let m = guard.as_mut().expect("model was just loaded");
     match run(&mut m.session, input) {
         Err(_) if m.gpu => {
+            // Drop the GPU session before allocating the CPU one so both don't sit in memory at once.
+            *guard = None;
             *guard = Some(Model { session: session(false)?, gpu: false });
             run(&mut guard.as_mut().expect("model was just loaded").session, input)
         }
         r => r,
     }
+}
+
+/// Releases the cached ONNX session once a cut-out job finishes so the tray app doesn't hold
+/// gigabytes of GPU/RAM commit while idle.
+pub fn release() {
+    *MODEL.lock().unwrap_or_else(|p| p.into_inner()) = None;
 }
 
 /// Sets each pixel's alpha to the model's foreground confidence (existing transparency is kept).

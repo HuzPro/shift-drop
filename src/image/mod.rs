@@ -373,10 +373,10 @@ fn pdf_page(src: &Src, quality: u8) -> OpResult<PdfImage> {
 
 /// Shortens the stem so the output, its temp name and any " (n)" stay inside Windows' 255-char
 /// name and 260-char path limits. The last `keep` characters (a tool's suffix) survive.
-fn out_path(input: &Path, suffix: Option<&str>, ext: &str) -> PathBuf {
+fn out_path(input: &Path, suffix: Option<&str>, ext: &str, ctx: &Ctx) -> PathBuf {
     match suffix {
-        Some(s) => naming::fit_path(naming::suffixed(input, s, ext), s.chars().count() + 1),
-        None => naming::fit_path(naming::converted(input, ext), 0),
+        Some(s) => ctx.dest_fit(naming::suffixed(input, s, ext), s.chars().count() + 1),
+        None => ctx.dest_fit(naming::converted(input, ext), 0),
     }
 }
 
@@ -406,7 +406,7 @@ pub fn convert(input: &Path, to: Format, ctx: &Ctx) -> OpResult<Outputs> {
     let bytes = if out == Out::Pdf { write::pdf(&[pdf_page(&src, q)?]) } else { encode(&src.img, out, q, src.carry().as_ref(), Some(ctx))? };
     ctx.check()?;
     ctx.progress.set(0.95);
-    Ok(vec![save(&bytes, out_path(input, None, out.ext()))?])
+    Ok(vec![save(&bytes, out_path(input, None, out.ext(), ctx))?])
 }
 
 pub fn tool(tool: ToolId, inputs: &[PathBuf], params: &Params, ctx: &Ctx) -> OpResult<Outputs> {
@@ -426,12 +426,16 @@ pub fn tool(tool: ToolId, inputs: &[PathBuf], params: &Params, ctx: &Ctx) -> OpR
         (ToolId::Edit, Params::EditImage(p)) => each(inputs, |i| restyle(i, "Edited", None, ctx, |img| d2d::edit(&img, p))),
         (ToolId::Annotate, Params::Annotate(p)) => each(inputs, |i| restyle(i, "Annotated", Some(Out::Png), ctx, |img| d2d::annotate(&img, &p.marks))),
         (ToolId::Redact, Params::RedactImage(p)) => each(inputs, |i| restyle(i, "Redacted", None, ctx, |img| redact(img, p))),
-        (ToolId::CutOut, _) => each(inputs, |i| {
-            restyle(i, "Cutout", Some(Out::Png), ctx, |mut img| {
-                cutout::cut_out(&mut img, ctx)?;
-                Ok(img)
-            })
-        }),
+        (ToolId::CutOut, _) => {
+            let r = each(inputs, |i| {
+                restyle(i, "Cutout", Some(Out::Png), ctx, |mut img| {
+                    cutout::cut_out(&mut img, ctx)?;
+                    Ok(img)
+                })
+            });
+            cutout::release();
+            r
+        }
         (ToolId::Metadata, Params::Metadata(p)) => each(inputs, |i| metadata(i, p, ctx)),
         (ToolId::Metadata, _) => each(inputs, |i| metadata(i, &tools::Metadata::default(), ctx)),
         (t, _) if matches!(t, ToolId::Crop | ToolId::Edit | ToolId::Annotate | ToolId::Redact) => {
@@ -468,7 +472,7 @@ fn restyle(input: &Path, suffix: &str, out: Option<Out>, ctx: &Ctx, f: impl FnOn
     let out = out.unwrap_or_else(|| Out::same_as(&ext));
     let meta = frame.as_ref().map(|f| f.carry());
     let bytes = encode(&img, out, out.quality(ctx.prefs), meta.as_ref(), Some(ctx))?;
-    save(&bytes, out_path(input, Some(suffix), &out.ext_for(&ext)))
+    save(&bytes, out_path(input, Some(suffix), &out.ext_for(&ext), ctx))
 }
 
 fn crop(input: &Path, p: &CropImage, ctx: &Ctx) -> OpResult<PathBuf> {
@@ -560,7 +564,7 @@ fn compress(input: &Path, p: &tools::Compress, ctx: &Ctx) -> OpResult<PathBuf> {
     if best.len() as u64 >= budget {
         return Err(OpError::BadInput("This image is already as small as it gets.".into()));
     }
-    save(&best, out_path(input, Some("Compressed"), &out.ext_for(&ext)))
+    save(&best, out_path(input, Some("Compressed"), &out.ext_for(&ext), ctx))
 }
 
 /// One encode at `quality`. PNG instead tries lossless, then an exact palette when the image
@@ -641,7 +645,7 @@ fn create_pdf(inputs: &[PathBuf], ctx: &Ctx) -> OpResult<PathBuf> {
         pages.push(pdf_page(&src, ctx.prefs.jpg_quality)?);
         ctx.progress.set(0.95 * (i + 1) as f32 / inputs.len() as f32);
     }
-    save(&write::pdf(&pages), out_path(&inputs[0], None, "pdf"))
+    save(&write::pdf(&pages), out_path(&inputs[0], None, "pdf", ctx))
 }
 
 /// Biggest collage side; beyond this everything is scaled down to fit.
@@ -743,8 +747,13 @@ fn collage(inputs: &[PathBuf], p: &tools::Collage, ctx: &Ctx) -> OpResult<PathBu
     }
     let out = d2d::collage(&background, &placed, p.radius as f32)?;
     ctx.check()?;
-    let bytes = jpeg(&out, ctx.prefs.jpg_quality, None)?;
-    save(&bytes, out_path(&files[0], Some("Collage"), "jpg"))
+    if p.background.a < 255 {
+        let bytes = png(&out)?;
+        save(&bytes, out_path(&files[0], Some("Collage"), "png", ctx))
+    } else {
+        let bytes = jpeg(&out, ctx.prefs.jpg_quality, None)?;
+        save(&bytes, out_path(&files[0], Some("Collage"), "jpg", ctx))
+    }
 }
 
 fn metadata(input: &Path, p: &tools::Metadata, ctx: &Ctx) -> OpResult<PathBuf> {
@@ -773,14 +782,14 @@ fn metadata(input: &Path, p: &tools::Metadata, ctx: &Ctx) -> OpResult<PathBuf> {
                 (encode(&src.img, out, 95, colour.as_ref(), Some(ctx))?, out.ext_for(&ext))
             }
         };
-        return save(&data, out_path(input, Some("No Metadata"), &out_ext));
+        return save(&data, out_path(input, Some("No Metadata"), &out_ext, ctx));
     }
     let mut data = bytes;
     if p.strip_location {
         meta::strip_gps(&mut data);
     }
     ctx.check()?;
-    let pending = Pending::new(out_path(input, Some("Edited"), &ext))?;
+    let pending = Pending::new(out_path(input, Some("Edited"), &ext, ctx))?;
     std::fs::write(pending.tmp(), &data)?;
     if !p.set.is_empty() {
         meta::set(pending.tmp(), &p.set, &kind_name(&ext))?;
@@ -808,7 +817,12 @@ pub fn preview(input: &Path, max_side: u32) -> OpResult<PathBuf> {
     let p = dir.join(format!("{key}.{ext}"));
     let tmp = dir.join(format!("{key}.{}.{:?}.tmp", std::process::id(), std::thread::current().id()));
     std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, &p)?;
+    if let Err(e) = std::fs::rename(&tmp, &p) {
+        let _ = std::fs::remove_file(&tmp);
+        if !p.is_file() {
+            return Err(e.into());
+        }
+    }
     Ok(p)
 }
 

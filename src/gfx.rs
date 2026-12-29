@@ -1,7 +1,7 @@
 //! Direct2D on a D3D11 device, drawing into per-pixel-alpha layered windows, plus the pieces of
 //! the glass look: a frosted, refracted copy of whatever is behind a window.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 
 use windows::Win32::Foundation::{COLORREF, HMODULE, HWND, POINT, RECT, SIZE};
@@ -25,6 +25,7 @@ pub struct Gfx {
 
 thread_local! {
     static GFX: RefCell<Option<std::rc::Rc<Gfx>>> = const { RefCell::new(None) };
+    static GFX_GEN: Cell<u64> = const { Cell::new(0) };
 }
 
 impl Gfx {
@@ -72,6 +73,11 @@ impl Gfx {
 
     pub fn lost() {
         GFX.with(|g| *g.borrow_mut() = None);
+        GFX_GEN.with(|n| n.set(n.get().wrapping_add(1)));
+    }
+
+    pub fn generation() -> u64 {
+        GFX_GEN.with(Cell::get)
     }
 
     pub fn solid(&self, c: D2D1_COLOR_F) -> Result<ID2D1SolidColorBrush> {
