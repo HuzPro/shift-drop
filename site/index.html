@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en" data-colourway="apricot">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShiftDrop, radial file tools for Windows 11</title>
+  <meta name="description" content="Drag files, tap Shift, Ctrl or Alt, and drop onto a glass radial wheel to convert, compress, trim or redact files locally on Windows 11.">
+  <script>
+    (function () {
+      try {
+        var sp = new URLSearchParams(location.search);
+        var m = sp.get('mode') || localStorage.getItem('sd-mode');
+        if (m === 'light' || m === 'dark') document.documentElement.dataset.mode = m;
+        var c = sp.get('colourway') || localStorage.getItem('sd-colourway');
+        if (c) document.documentElement.dataset.colourway = c;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-in">
+      <a class="brand" href="#top" aria-label="ShiftDrop home">
+        <img src="icon.png" width="28" height="28" alt="">
+        <span>ShiftDrop</span>
+      </a>
+      <label class="lookup" for="format-search">
+        <span class="visually-hidden">Filter formats and tools</span>
+        <input id="format-search" name="q" type="search" placeholder="Search formats or tools, e.g. HEIC, PDF, trim" autocomplete="off">
+      </label>
+      <div class="bar-controls">
+        <div class="swatches" role="group" aria-label="Colourway">
+          <button type="button" class="swatch" data-c="apricot" aria-label="Apricot" aria-pressed="true"></button>
+          <button type="button" class="swatch" data-c="cobalt" aria-label="Windows accent" aria-pressed="false"></button>
+          <button type="button" class="swatch" data-c="mint" aria-label="Mint" aria-pressed="false"></button>
+          <button type="button" class="swatch" data-c="lavender" aria-label="Lavender" aria-pressed="false"></button>
+          <button type="button" class="swatch" data-c="rose" aria-label="Rose" aria-pressed="false"></button>
+          <button type="button" class="swatch" data-c="graphite" aria-label="Graphite" aria-pressed="false"></button>
+        </div>
+        <button type="button" class="btn btn--quiet" id="mode-btn" aria-label="Switch light or dark mode">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>Convert files mid-drag on Windows 11</h1>
+          <p class="lead">Tap Shift while dragging to convert, compress, trim or redact locally.</p>
+          <div class="hero-actions">
+            <a class="btn btn--primary" href="#download">Download for Windows 11</a>
+            <a class="btn" href="#wheels">Browse formats</a>
+          </div>
+          <p class="hero-note">Offline Windows 11 x64 installer, no admin prompt.</p>
+        </div>
+
+        <div class="stage-frame" data-kind="product" aria-label="Interactive ShiftDrop radial wheel">
+          <div class="wheel-wrap">
+            <svg class="wheel-svg" id="wheel-svg" viewBox="-190 -190 380 380" role="group" aria-label="ShiftDrop radial wheel petals">
+              <circle class="wheel-ring" r="176"></circle>
+              <g id="wheel-petals"></g>
+              <circle class="wheel-core" r="64"></circle>
+              <text class="wheel-core-title" id="core-title" y="-6">photo.jpg</text>
+              <text class="wheel-core-sub" id="core-sub" y="14">3.4 MB</text>
+            </svg>
+            <div class="wheel-keys" role="group" aria-label="Wheel modifier">
+              <button type="button" class="key-btn" data-wheel="convert" aria-pressed="true"><kbd>Shift</kbd> Convert</button>
+              <button type="button" class="key-btn" data-wheel="tools" aria-pressed="false"><kbd>Ctrl</kbd> Tools</button>
+              <button type="button" class="key-btn" data-wheel="actions" aria-pressed="false"><kbd>Alt</kbd> Actions</button>
+            </div>
+          </div>
+
+          <div class="stage-side">
+            <span class="stage-side-title">Try a dragged file</span>
+            <div class="sample-files" role="group" aria-label="Sample file">
+              <button type="button" class="file-btn" data-file="photo" aria-pressed="true"><span>photo.jpg</span><span>3.4 MB</span></button>
+              <button type="button" class="file-btn" data-file="pdf" aria-pressed="false"><span>report.pdf</span><span>1.8 MB</span></button>
+              <button type="button" class="file-btn" data-file="video" aria-pressed="false"><span>clip.mp4</span><span>24 MB</span></button>
+              <button type="button" class="file-btn" data-file="audio" aria-pressed="false"><span>song.mp3</span><span>6.2 MB</span></button>
+              <button type="button" class="file-btn" data-file="zip" aria-pressed="false"><span>assets.zip</span><span>14 MB</span></button>
+            </div>
+            <div class="result-box" role="status" aria-live="polite">
+              <span class="stage-side-title">Saved output</span>
+              <span class="result-out" id="result-out">photo.webp</span>
+              <span class="result-hint" id="result-hint">Click a petal or tap Shift, Ctrl or Alt.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec sec--band" id="naming">
+      <div class="container split-grid">
+        <div>
+          <h2>Originals stay untouched</h2>
+          <p class="lead">Results land beside the source file and number up on collisions.</p>
+          <dl class="facts">
+            <div>
+              <dt>Instant Undo</dt>
+              <dd>Send new outputs to the Recycle Bin from the card or tray.</dd>
+            </div>
+            <div>
+              <dt>Custom folder</dt>
+              <dd>Route every job into one output folder in Settings.</dd>
+            </div>
+          </dl>
+        </div>
+
+        <table class="io-table">
+          <thead>
+            <tr>
+              <th scope="col">Dragged file</th>
+              <th scope="col">Chosen petal</th>
+              <th scope="col">Saved output</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">Page 001.pdf</td>
+              <td>Convert to JPG</td>
+              <td class="mono">Page 001.jpg</td>
+            </tr>
+            <tr>
+              <td class="mono">photo.jpg</td>
+              <td>Compress</td>
+              <td class="mono">photo Compressed.jpg</td>
+            </tr>
+            <tr>
+              <td class="mono">clip.mp4</td>
+              <td>Trim</td>
+              <td class="mono">clip Trimmed.mp4</td>
+            </tr>
+            <tr>
+              <td class="mono">report.pdf</td>
+              <td>Redact</td>
+              <td class="mono">report Redacted.pdf</td>
+            </tr>
+            <tr>
+              <td class="mono">notes.md</td>
+              <td>Convert to PDF</td>
+              <td class="mono">notes.pdf</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec sec--wide" id="wheels">
+      <div class="container">
+        <div class="head-split">
+          <h2>Three wheels, one habit</h2>
+          <p class="lead">Petals adapt to the dragged files. Hide unused ones in Settings.</p>
+        </div>
+
+        <div class="switcher-bar">
+          <div class="tabs" role="tablist" aria-label="Wheel catalogue">
+            <button type="button" class="tab" role="tab" id="tab-convert" aria-selected="true" aria-controls="panel-convert">Convert</button>
+            <button type="button" class="tab" role="tab" id="tab-tools" aria-selected="false" aria-controls="panel-tools">Tools</button>
+            <button type="button" class="tab" role="tab" id="tab-actions" aria-selected="false" aria-controls="panel-actions">Actions</button>
+          </div>
+          <span class="tag tag--in" id="filter-count">All entries</span>
+        </div>
+
+        <div id="panel-convert" role="tabpanel" aria-labelledby="tab-convert">
+          <ul class="ruled-list">
+            <li class="ruled-row" data-k="images jpg png webp avif heic tiff bmp ico raw pdf">
+              <strong>Images</strong>
+              <p>JPG, PNG, WebP, AVIF, HEIC, TIFF, BMP, ICO, PDF and RAW.</p>
+              <span class="tag tag--in">Local</span>
+            </li>
+            <li class="ruled-row" data-k="video gif mp4 mov mkv webm avi wmv mp3">
+              <strong>Video and GIF</strong>
+              <p>MP4, MOV, MKV, WebM, AVI, WMV, GIF and MP3 audio.</p>
+              <span class="tag tag--in">FFmpeg</span>
+            </li>
+            <li class="ruled-row" data-k="audio mp3 m4a wav flac ogg opus aiff wma">
+              <strong>Audio</strong>
+              <p>MP3, M4A, WAV, FLAC, OGG, Opus, AIFF and WMA.</p>
+              <span class="tag tag--in">FFmpeg</span>
+            </li>
+            <li class="ruled-row" data-k="pdf jpg png webp txt markdown md">
+              <strong>PDF</strong>
+              <p>Render pages to JPG, PNG or WebP, or extract TXT and Markdown.</p>
+              <span class="tag tag--in">PDFium</span>
+            </li>
+            <li class="ruled-row" data-k="office word excel powerpoint docx xlsx pptx csv tsv odt ods odp markdown html txt srt vtt zip tar 7z rar">
+              <strong>Docs and archives</strong>
+              <p>Office, Markdown, HTML, CSV, subtitles, ZIP, TAR and TAR.GZ.</p>
+              <span class="tag tag--out">Office optional</span>
+            </li>
+          </ul>
+        </div>
+
+        <div id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" hidden>
+          <ul class="ruled-list">
+            <li class="ruled-row" data-k="image compress crop rotate edit annotate redact cutout background metadata collage pdf">
+              <strong>Images</strong>
+              <p>Compress, crop, edit, annotate, redact faces or text, cut out, collage and metadata.</p>
+              <span class="tag tag--in">Editors</span>
+            </li>
+            <li class="ruled-row" data-k="video compress trim crop speed mute snapshot split join redact metadata">
+              <strong>Video</strong>
+              <p>Compress, trim, crop, speed, mute, frames, split, join and timed redaction.</p>
+              <span class="tag tag--in">Editors</span>
+            </li>
+            <li class="ruled-row" data-k="audio compress trim silence normalize channels visualize bleep join metadata">
+              <strong>Audio</strong>
+              <p>Compress, trim silence, normalize, channels, bleep, visualizer video and join.</p>
+              <span class="tag tag--in">Editors</span>
+            </li>
+            <li class="ruled-row" data-k="pdf compress split organize rotate merge redact metadata archive extract">
+              <strong>PDF and archives</strong>
+              <p>Compress, split, organize pages, merge, burn redactions, metadata and extract.</p>
+              <span class="tag tag--in">True redaction</span>
+            </li>
+          </ul>
+        </div>
+
+        <div id="panel-actions" role="tabpanel" aria-labelledby="tab-actions" hidden>
+          <ul class="ruled-list">
+            <li class="ruled-row" data-k="float shelf drag hold">
+              <strong>Float shelf</strong>
+              <p>Park files on an edge glass shelf and drag them out later.</p>
+              <span class="tag tag--in">Shelf</span>
+            </li>
+            <li class="ruled-row" data-k="share copy move path terminal zip">
+              <strong>Explorer actions</strong>
+              <p>Share, copy files or paths, move, open Windows Terminal or ZIP.</p>
+              <span class="tag tag--in">Instant</span>
+            </li>
+            <li class="ruled-row" data-k="hotkey context menu keyboard">
+              <strong>Keyboard and menu</strong>
+              <p>Press Ctrl+Alt+Space on selected files or pick ShiftDrop… on right-click.</p>
+              <span class="tag tag--in">No drag</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec sec--band" id="screens">
+      <div class="container">
+        <div class="head-stack">
+          <h2>Built for Windows 11 glass</h2>
+          <p class="lead">Direct2D wheels and WebView2 editors follow your theme and six colourways.</p>
+        </div>
+
+        <div class="capture-grid">
+          <figure class="capture-card">
+            <div class="capture-slot" data-slot="wheel-capture" data-kind="product" data-alt="ShiftDrop radial glass wheel open over File Explorer">
+              <img src="wheel-capture.png" alt="ShiftDrop radial glass wheel open over File Explorer">
+              <div class="capture-fallback">
+                <b>Radial wheel over Explorer</b>
+                <p>Frosted backdrop behind the ring, dismissed on Escape or centre drop.</p>
+              </div>
+            </div>
+            <figcaption class="capture-cap">Glass radial wheel in drag mode.</figcaption>
+          </figure>
+
+          <figure class="capture-card">
+            <div class="capture-slot" data-slot="editor-capture" data-kind="product" data-alt="ShiftDrop editor window on Windows 11 acrylic">
+              <img src="editor-capture.png" alt="ShiftDrop collage editor window on Windows 11 acrylic">
+              <div class="capture-fallback">
+                <b>Focused tool windows</b>
+                <p>Crop, trim, redact, collage and metadata editors on Windows 11 acrylic.</p>
+              </div>
+            </div>
+            <figcaption class="capture-cap">Editor and settings follow Light or Dark theme.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="local">
+      <div class="container engine-grid">
+        <div>
+          <h2>Local by construction</h2>
+          <p class="lead">No cloud queues, accounts or telemetry. Every tool ships locally.</p>
+        </div>
+
+        <ul class="ruled-list">
+          <li class="ruled-row">
+            <strong>Native Rust tray app</strong>
+            <p>Reads raw keyboard input and accepts OLE file drops directly.</p>
+            <span class="tag tag--in">Win32 / D2D</span>
+          </li>
+          <li class="ruled-row">
+            <strong>External FFmpeg 8.1.3</strong>
+            <p>Video, audio and GIF jobs call an unmodified LGPL 3.0 binary.</p>
+            <span class="tag tag--out">LGPL 3.0</span>
+          </li>
+          <li class="ruled-row">
+            <strong>GPU background removal</strong>
+            <p>BiRefNet runs via DirectML and unloads once the job ends.</p>
+            <span class="tag tag--out">MIT</span>
+          </li>
+          <li class="ruled-row">
+            <strong>True PDF redaction</strong>
+            <p>PDFium rasterizes redacted pages so text underneath is gone.</p>
+            <span class="tag tag--out">PDFium</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="sec sec--band" id="download">
+      <div class="container close-grid">
+        <div>
+          <h2>Ready in the tray</h2>
+          <p class="lead">User-scoped installer, pause anytime, clean uninstall in Settings.</p>
+        </div>
+
+        <div class="close-panel">
+          <a class="btn btn--primary" href="#download" id="download-cta">Download for Windows 11</a>
+          <ul class="req-list">
+            <li><span>Platform</span><strong>Windows 11 (x64)</strong></li>
+            <li><span>Install</span><strong>Current user</strong></li>
+            <li><span>Network</span><strong>Offline</strong></li>
+            <li><span>Uninstall</span><strong>Settings › Apps</strong></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mast">
+    <div class="container">
+      <div class="mast-word">ShiftDrop</div>
+      <div class="mast-bottom">
+        <ul class="mast-links">
+          <li><a href="#naming">How naming works</a></li>
+          <li><a href="#wheels">Formats and tools</a></li>
+          <li><a href="#local">Architecture</a></li>
+          <li><a href="#download">Download</a></li>
+        </ul>
+        <p class="mast-meta">Built for Windows 11. Runs locally on your PC.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var FILES = {
+        photo: {
+          name: 'photo.jpg', size: '3.4 MB',
+          convert: [
+            ['PNG', 'photo.png', 'Lossless PNG copy'],
+            ['WEBP', 'photo.webp', 'WebP at quality 82'],
+            ['AVIF', 'photo.avif', 'AVIF compact copy'],
+            ['HEIC', 'photo.heic', 'HEIC when codec is installed'],
+            ['PDF', 'photo.pdf', 'Single-page PDF'],
+            ['ICO', 'photo.ico', 'Multi-size Windows icon']
+          ],
+          tools: [
+            ['Compress', 'photo Compressed.jpg', 'Target KB, percent or preset'],
+            ['Crop', 'photo Cropped.jpg', 'Crop, rotate and flip preview'],
+            ['Edit', 'photo Edited.jpg', 'Exposure, colour and clarity'],
+            ['Annotate', 'photo Annotated.png', 'Arrows, shapes, text and callouts'],
+            ['Redact', 'photo Redacted.jpg', 'Boxes, face detection and OCR'],
+            ['Cut out', 'photo Cutout.png', 'GPU background removal'],
+            ['Metadata', 'photo Edited.jpg', 'Edit tags or strip GPS']
+          ],
+          actions: [
+            ['Share', 'Windows Share sheet', 'Send to nearby devices or apps'],
+            ['Float', 'Pinned to glass shelf', 'Drag out into any window later'],
+            ['Copy', 'Copied to clipboard', 'Paste into Explorer or apps'],
+            ['Move', 'Choose destination folder', 'Undoable with Ctrl+Z in Explorer'],
+            ['Copy path', 'C:\\Users\\…\\photo.jpg', 'Full path on clipboard'],
+            ['Terminal', 'Windows Terminal', 'Opens in this file’s folder'],
+            ['ZIP', 'photo.zip', 'Compressed archive beside original']
+          ]
+        },
+        pdf: {
+          name: 'report.pdf', size: '1.8 MB',
+          convert: [
+            ['JPG', 'report Pages\\', 'Every page rendered as JPG'],
+            ['PNG', 'report Pages\\', 'Every page rendered as PNG'],
+            ['WEBP', 'report Pages\\', 'Every page rendered as WebP'],
+            ['TXT', 'report.txt', 'Plain text layer extracted'],
+            ['MD', 'report.md', 'Structured Markdown paragraphs']
+          ],
+          tools: [
+            ['Compress', 'report Compressed.pdf', 'Downsamples images, keeps text sharp'],
+            ['Split', 'report Pages\\', 'Each page or chosen break points'],
+            ['Organize', 'report Organized.pdf', 'Reorder, duplicate, delete or rotate'],
+            ['Redact', 'report Redacted.pdf', 'Burns boxes and matched words'],
+            ['Metadata', 'report Edited.pdf', 'Edit or strip document properties']
+          ],
+          actions: [
+            ['Share', 'Windows Share sheet', 'Send to nearby devices or apps'],
+            ['Float', 'Pinned to glass shelf', 'Drag out into any window later'],
+            ['Copy', 'Copied to clipboard', 'Paste into Explorer or apps'],
+            ['Move', 'Choose destination folder', 'Undoable with Ctrl+Z in Explorer'],
+            ['Copy path', 'C:\\Users\\…\\report.pdf', 'Full path on clipboard'],
+            ['Terminal', 'Windows Terminal', 'Opens in this file’s folder'],
+            ['ZIP', 'report.zip', 'Compressed archive beside original']
+          ]
+        },
+        video: {
+          name: 'clip.mp4', size: '24 MB',
+          convert: [
+            ['MOV', 'clip.mov', 'QuickTime container'],
+            ['MKV', 'clip.mkv', 'Matroska container'],
+            ['WEBM', 'clip.webm', 'Web-ready VP9 video'],
+            ['GIF', 'clip.gif', 'Animated GIF with palette'],
+            ['MP3', 'clip.mp3', 'Extract audio track']
+          ],
+          tools: [
+            ['Compress', 'clip Compressed.mp4', 'Target MB or quality preset'],
+            ['Trim', 'clip Trimmed.mp4', 'Cut start and end visually'],
+            ['Crop', 'clip Cropped.mp4', 'Aspect presets snapped to even px'],
+            ['Speed', 'clip Speed.mp4', '0.25x to 4x with pitch lock'],
+            ['Mute', 'clip Muted.mp4', 'Removes audio without re-encoding'],
+            ['Frames', 'clip Frames\\', 'Save exact frame snapshots'],
+            ['Redact', 'clip Redacted.mp4', 'Timed blur or solid cover']
+          ],
+          actions: [
+            ['Share', 'Windows Share sheet', 'Send to nearby devices or apps'],
+            ['Float', 'Pinned to glass shelf', 'Drag out into any window later'],
+            ['Copy', 'Copied to clipboard', 'Paste into Explorer or apps'],
+            ['Move', 'Choose destination folder', 'Undoable with Ctrl+Z in Explorer'],
+            ['Copy path', 'C:\\Users\\…\\clip.mp4', 'Full path on clipboard'],
+            ['Terminal', 'Windows Terminal', 'Opens in this file’s folder'],
+            ['ZIP', 'clip.zip', 'Compressed archive beside original']
+          ]
+        },
+        audio: {
+          name: 'song.mp3', size: '6.2 MB',
+          convert: [
+            ['M4A', 'song.m4a', 'AAC audio'],
+            ['WAV', 'song.wav', 'Uncompressed PCM'],
+            ['FLAC', 'song.flac', 'Lossless compressed audio'],
+            ['OGG', 'song.ogg', 'Vorbis audio'],
+            ['OPUS', 'song.opus', 'Compact Opus audio']
+          ],
+          tools: [
+            ['Compress', 'song Compressed.mp3', 'Lower bitrate or target size'],
+            ['Trim', 'song Trimmed.mp3', 'Trim range or strip silence'],
+            ['Normalize', 'song Normalized.mp3', 'Broadcast, podcast or streaming LUFS'],
+            ['Channels', 'song Channels.mp3', 'Mono, swap or L/R balance'],
+            ['Visualizer', 'song Visualizer.mp4', 'Waveform video in 16:9, 9:16 or 1:1'],
+            ['Bleep', 'song Bleeped.mp3', '1 kHz tone or silence over words']
+          ],
+          actions: [
+            ['Share', 'Windows Share sheet', 'Send to nearby devices or apps'],
+            ['Float', 'Pinned to glass shelf', 'Drag out into any window later'],
+            ['Copy', 'Copied to clipboard', 'Paste into Explorer or apps'],
+            ['Move', 'Choose destination folder', 'Undoable with Ctrl+Z in Explorer'],
+            ['Copy path', 'C:\\Users\\…\\song.mp3', 'Full path on clipboard'],
+            ['Terminal', 'Windows Terminal', 'Opens in this file’s folder'],
+            ['ZIP', 'song.zip', 'Compressed archive beside original']
+          ]
+        },
+        zip: {
+          name: 'assets.zip', size: '14 MB',
+          convert: [
+            ['TAR', 'assets.tar', 'Uncompressed TAR archive'],
+            ['TAR.GZ', 'assets.tar.gz', 'Gzipped TAR archive']
+          ],
+          tools: [
+            ['Extract', 'assets\\', 'Unpacks into a new folder beside original']
+          ],
+          actions: [
+            ['Share', 'Windows Share sheet', 'Send to nearby devices or apps'],
+            ['Float', 'Pinned to glass shelf', 'Drag out into any window later'],
+            ['Copy', 'Copied to clipboard', 'Paste into Explorer or apps'],
+            ['Move', 'Choose destination folder', 'Undoable with Ctrl+Z in Explorer'],
+            ['Copy path', 'C:\\Users\\…\\assets.zip', 'Full path on clipboard'],
+            ['Terminal', 'Windows Terminal', 'Opens in this file’s folder']
+          ]
+        }
+      };
+
+      var state = { file: 'photo', wheel: 'convert', hot: 1 };
+      var petalsEl = document.getElementById('wheel-petals');
+      var coreTitle = document.getElementById('core-title');
+      var coreSub = document.getElementById('core-sub');
+      var resOut = document.getElementById('result-out');
+      var resHint = document.getElementById('result-hint');
+
+      function polar(r, a) { return [r * Math.sin(a), -r * Math.cos(a)]; }
+      function renderWheel() {
+        var f = FILES[state.file];
+        var list = f[state.wheel];
+        if (state.hot >= list.length) state.hot = 0;
+        var n = list.length, ro = 166, ri = 72, gap = 6;
+        petalsEl.innerHTML = '';
+        list.forEach(function (item, i) {
+          var span = (2 * Math.PI) / n;
+          var mid = i * span;
+          var ho = n === 1 ? Math.PI - 0.02 : span / 2 - Math.asin(Math.min(0.9, gap / 2 / ro));
+          var hi = n === 1 ? Math.PI - 0.02 : span / 2 - Math.asin(Math.min(0.9, gap / 2 / ri));
+          var p0 = polar(ro, mid - ho), p1 = polar(ro, mid + ho), p2 = polar(ri, mid + hi), p3 = polar(ri, mid - hi);
+          var large = n === 1 ? 1 : 0;
+          var d = 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1)
+            + 'A' + ro + ' ' + ro + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1)
+            + 'L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1)
+            + 'A' + ri + ' ' + ri + ' 0 ' + large + ' 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + 'Z';
+          var hot = i === state.hot;
+          var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('class', 'wheel-petal');
+          path.setAttribute('tabindex', '0');
+          path.setAttribute('role', 'option');
+          path.setAttribute('aria-selected', hot ? 'true' : 'false');
+          path.setAttribute('aria-label', item[0] + ', ' + item[1]);
+          path.addEventListener('mouseenter', function () { state.hot = i; renderWheel(); });
+          path.addEventListener('focus', function () { state.hot = i; renderWheel(); });
+          path.addEventListener('click', function () { state.hot = i; renderWheel(); });
+          petalsEl.appendChild(path);
+
+          var lp = polar((ro + ri) / 2, mid);
+          var txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          txt.setAttribute('x', lp[0].toFixed(1));
+          txt.setAttribute('y', lp[1].toFixed(1));
+          txt.setAttribute('class', 'wheel-lbl' + (hot ? ' wheel-lbl--hot' : ''));
+          txt.textContent = item[0];
+          petalsEl.appendChild(txt);
+        });
+
+        var cur = list[state.hot];
+        coreTitle.textContent = f.name;
+        coreSub.textContent = f.size;
+        resOut.textContent = cur[1];
+        resHint.textContent = cur[2] + '.';
+        document.querySelectorAll('[data-wheel]').forEach(function (b) {
+          b.setAttribute('aria-pressed', b.dataset.wheel === state.wheel ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-file]').forEach(function (b) {
+          b.setAttribute('aria-pressed', b.dataset.file === state.file ? 'true' : 'false');
+        });
+      }
+
+      document.querySelectorAll('[data-wheel]').forEach(function (b) {
+        b.addEventListener('click', function () { state.wheel = b.dataset.wheel; state.hot = 0; renderWheel(); });
+      });
+      document.querySelectorAll('[data-file]').forEach(function (b) {
+        b.addEventListener('click', function () { state.file = b.dataset.file; state.hot = 0; renderWheel(); });
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+        if (e.key === 'Shift' && !e.repeat) { state.wheel = 'convert'; renderWheel(); }
+        else if (e.key === 'Control' && !e.repeat) { state.wheel = 'tools'; renderWheel(); }
+        else if (e.key === 'Alt' && !e.repeat) { state.wheel = 'actions'; renderWheel(); }
+      });
+
+      // Theme & colourway controls
+      var root = document.documentElement;
+      var modeBtn = document.getElementById('mode-btn');
+      function isDark() {
+        return root.dataset.mode === 'dark' || (!root.dataset.mode && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      }
+      function syncMode() { modeBtn.textContent = isDark() ? 'Light mode' : 'Dark mode'; }
+      modeBtn.addEventListener('click', function () {
+        var next = isDark() ? 'light' : 'dark';
+        root.dataset.mode = next;
+        try { localStorage.setItem('sd-mode', next); } catch (e) {}
+        syncMode();
+      });
+      syncMode();
+
+      function syncColourway() {
+        var cur = root.dataset.colourway || 'apricot';
+        document.querySelectorAll('.swatch').forEach(function (b) {
+          b.setAttribute('aria-pressed', b.dataset.c === cur ? 'true' : 'false');
+        });
+      }
+      document.querySelectorAll('.swatch').forEach(function (b) {
+        b.addEventListener('click', function () {
+          root.dataset.colourway = b.dataset.c;
+          try { localStorage.setItem('sd-colourway', b.dataset.c); } catch (e) {}
+          syncColourway();
+        });
+      });
+      syncColourway();
+
+      // Switcher tabs + format lookup
+      var tabs = document.querySelectorAll('[role="tab"]');
+      var panels = document.querySelectorAll('[role="tabpanel"]');
+      function selectTab(id) {
+        tabs.forEach(function (t) { t.setAttribute('aria-selected', t.id === id ? 'true' : 'false'); });
+        panels.forEach(function (p) { p.hidden = p.getAttribute('aria-labelledby') !== id; });
+      }
+      tabs.forEach(function (t) { t.addEventListener('click', function () { selectTab(t.id); }); });
+
+      var search = document.getElementById('format-search');
+      var countEl = document.getElementById('filter-count');
+      search.addEventListener('input', function () {
+        var q = search.value.trim().toLowerCase();
+        var shown = 0, firstPanel = null;
+        panels.forEach(function (p) {
+          var hits = 0;
+          p.querySelectorAll('.ruled-row').forEach(function (row) {
+            var text = (row.dataset.k || '') + ' ' + row.textContent.toLowerCase();
+            var match = !q || text.indexOf(q) !== -1;
+            row.hidden = !match;
+            if (match) { hits++; shown++; }
+          });
+          if (hits && !firstPanel) firstPanel = p.getAttribute('aria-labelledby');
+        });
+        if (q && firstPanel) selectTab(firstPanel);
+        countEl.textContent = q ? (shown + (shown === 1 ? ' match' : ' matches')) : 'All entries';
+      });
+
+      renderWheel();
+    })();
+  </script>
+</body>
+</html>
