@@ -495,15 +495,19 @@ pub fn settings_changed() {
     crate::float::refresh_theme();
 }
 
+fn min_keyboard_raw_input_size() -> usize {
+    std::mem::size_of::<RAWINPUTHEADER>() + std::mem::size_of::<RAWKEYBOARD>()
+}
+
 fn raw_key(lp: LPARAM) -> Option<(u16, bool)> {
     unsafe {
         let mut size = 0u32;
         let hdr = std::mem::size_of::<RAWINPUTHEADER>() as u32;
         GetRawInputData(HRAWINPUT(lp.0 as _), RID_INPUT, None, &mut size, hdr);
-        if (size as usize) < std::mem::size_of::<RAWINPUT>() {
+        if (size as usize) < min_keyboard_raw_input_size() {
             return None;
         }
-        let mut buf = vec![0u8; size as usize];
+        let mut buf = vec![0u8; (size as usize).max(std::mem::size_of::<RAWINPUT>())];
         if GetRawInputData(HRAWINPUT(lp.0 as _), RID_INPUT, Some(buf.as_mut_ptr() as _), &mut size, hdr) != size {
             return None;
         }
@@ -597,4 +601,10 @@ mod tests {
         assert_eq!(parse_hotkey(""), None);
     }
 
+    #[test]
+    fn raw_keyboard_packet_size_is_not_larger_than_union() {
+        // On x64 Windows, RAWINPUT is 48 bytes (sized for RAWMOUSE) while keyboard packets are 40 bytes.
+        assert_eq!(min_keyboard_raw_input_size(), std::mem::size_of::<RAWINPUTHEADER>() + std::mem::size_of::<RAWKEYBOARD>());
+        assert!(min_keyboard_raw_input_size() <= std::mem::size_of::<RAWINPUT>());
+    }
 }

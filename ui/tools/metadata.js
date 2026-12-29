@@ -105,7 +105,7 @@ Editors.metadata = {
       for (const x of inputs) if (x.i.value.trim() !== x.was.trim()) out[x.key] = x.i.value.trim();
       return out;
     };
-    ui.status(many ? `${files.length} files` : keys.length ? `${keys.length} tags` : '');
+    ui.status(many ? `${files.length} files` : keys.length ? `${keys.length} ${keys.length === 1 ? 'tag' : 'tags'}` : '');
 
     return {
       params: () => ({ tool: 'metadata', strip_all: all.checked, strip_location: !!(loc && loc.checked), set: set() }),

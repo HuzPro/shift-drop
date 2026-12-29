@@ -118,4 +118,5 @@ inputs and batches. Office tests skip when Office isn't installed.
 
 Bundled as separate files under `bin\` and `models\`; licences in `THIRD-PARTY.txt`:
 FFmpeg 8.1.3 (LGPL 3.0, run as a separate program), PDFium (BSD-3/Apache-2.0), ONNX Runtime (MIT),
-DirectML (Microsoft redistributable), BiRefNet lite (MIT). Rust crates are MIT/Apache-2.0.
+DirectML (Microsoft redistributable), BiRefNet lite (MIT). Rust crates are permissively licensed
+(MIT, Apache-2.0, BSD, Zlib, Unicode-3.0).
